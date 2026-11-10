@@ -835,3 +835,4 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
     </div>
   );
 };
+
