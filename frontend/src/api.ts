@@ -1,0 +1,376 @@
+import {
+  DatasetSummary,
+  ColumnProfile,
+  QualityIssue,
+  FeatureRecommendation,
+  TransformationEntry,
+  ValidationReport,
+  BalancingStatus,
+  BalancingPreview,
+  BalancingResult,
+} from "./types";
+
+const BASE_URL = "/api/v1";
+
+export async function uploadDataset(file: File): Promise<{
+  session_id: string;
+  filename: string;
+  columns: string[];
+  shape: number[];
+  dtypes: Record<string, string>;
+}> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${BASE_URL}/datasets/upload`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Upload failed" }));
+    throw new Error(err.detail || "Upload failed");
+  }
+  return res.json();
+}
+
+export async function getDatasetPreview(sessionId: string, nRows = 15) {
+  const res = await fetch(`${BASE_URL}/datasets/${sessionId}/preview?n_rows=${nRows}`);
+  if (!res.ok) throw new Error("Failed to fetch preview");
+  return res.json();
+}
+
+export async function resetDataset(sessionId: string) {
+  const res = await fetch(`${BASE_URL}/datasets/${sessionId}/reset`, { method: "POST" });
+  if (!res.ok) throw new Error("Failed to reset dataset");
+  return res.json();
+}
+
+export async function getDatasetProfile(sessionId: string): Promise<{
+  summary: DatasetSummary;
+  classifications: Record<string, { semantic_type: string; confidence: number; rationale: string }>;
+  columns: Record<string, ColumnProfile>;
+  correlations: {
+    columns: string[];
+    pearson: { index: string[]; columns: string[]; data: number[][] };
+    spearman: { index: string[]; columns: string[]; data: number[][] };
+  };
+}> {
+  const res = await fetch(`${BASE_URL}/profiling/${sessionId}`);
+  if (!res.ok) throw new Error("Failed to fetch profile");
+  return res.json();
+}
+
+export async function getQualityIssues(sessionId: string): Promise<{
+  summary: { total_issues: number; critical_count: number; warning_count: number; info_count: number };
+  issues: QualityIssue[];
+}> {
+  const res = await fetch(`${BASE_URL}/profiling/${sessionId}/quality-issues`);
+  if (!res.ok) throw new Error("Failed to fetch quality issues");
+  return res.json();
+}
+
+export async function overrideSemanticType(sessionId: string, column: string, semanticType: string) {
+  const res = await fetch(`${BASE_URL}/profiling/${sessionId}/override-type`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, semantic_type: semanticType }),
+  });
+  if (!res.ok) throw new Error("Failed to override type");
+  return res.json();
+}
+
+export async function getRecommendations(sessionId: string): Promise<{
+  session_id: string;
+  recommendations: Record<string, FeatureRecommendation>;
+}> {
+  const res = await fetch(`${BASE_URL}/recommendations/${sessionId}`);
+  if (!res.ok) throw new Error("Failed to fetch recommendations");
+  return res.json();
+}
+
+export async function dropDuplicates(sessionId: string, subset?: string[], keep = "first") {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/drop-duplicates`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subset, keep }),
+  });
+  if (!res.ok) throw new Error("Failed to drop duplicates");
+  return res.json();
+}
+
+export async function dropColumns(sessionId: string, columns: string[]) {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/drop-columns`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns }),
+  });
+  if (!res.ok) throw new Error("Failed to drop columns");
+  return res.json();
+}
+
+export async function dropRowsNa(sessionId: string, columns?: string[], threshold?: number) {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/drop-rows-na`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, threshold_na_count: threshold }),
+  });
+  if (!res.ok) throw new Error("Failed to drop rows with NA");
+  return res.json();
+}
+
+export async function imputeColumn(sessionId: string, column: string, strategy: string, fillValue?: any) {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/impute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, strategy, fill_value: fillValue }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Imputation failed" }));
+    throw new Error(err.detail || "Imputation failed");
+  }
+  return res.json();
+}
+
+export async function imputeKnn(sessionId: string, columns: string[], nNeighbors = 5, weights = "uniform") {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/impute-knn`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, n_neighbors: nNeighbors, weights }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "KNN Imputation failed" }));
+    throw new Error(err.detail || "KNN Imputation failed");
+  }
+  return res.json();
+}
+
+export async function handleOutliers(
+  sessionId: string,
+  column: string,
+  method = "IQR",
+  action = "WINSORIZE",
+  multiplier = 1.5,
+  zThreshold = 3.0,
+  customLower?: number,
+  customUpper?: number
+) {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/outliers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      column,
+      method,
+      action,
+      multiplier,
+      z_threshold: zThreshold,
+      custom_lower: customLower,
+      custom_upper: customUpper,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Outlier handling failed" }));
+    throw new Error(err.detail || "Outlier handling failed");
+  }
+  return res.json();
+}
+
+export async function scaleFeatures(sessionId: string, columns: string[], method = "STANDARD") {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/scale`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, method }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Scaling failed" }));
+    throw new Error(err.detail || "Scaling failed");
+  }
+  return res.json();
+}
+
+export async function transformLog1p(sessionId: string, columns: string[]) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/log1p`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "log1p failed" }));
+    throw new Error(err.detail || "log1p failed");
+  }
+  return res.json();
+}
+
+export async function oneHotEncode(sessionId: string, columns: string[], dropFirst = false) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/one-hot-encode`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, drop_first: dropFirst }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "One-Hot Encoding failed" }));
+    throw new Error(err.detail || "One-Hot Encoding failed");
+  }
+  return res.json();
+}
+
+export async function ordinalEncode(sessionId: string, column: string, categoriesOrder?: string[]) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/ordinal-encode`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, categories_order: categoriesOrder }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Ordinal Encoding failed" }));
+    throw new Error(err.detail || "Ordinal Encoding failed");
+  }
+  return res.json();
+}
+
+export async function extractDatetime(
+  sessionId: string,
+  column: string,
+  features: string[],
+  dropOriginal = false
+) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/extract-datetime`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, features, drop_original: dropOriginal }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Datetime extraction failed" }));
+    throw new Error(err.detail || "Datetime extraction failed");
+  }
+  return res.json();
+}
+
+export async function suggestProblemType(sessionId: string, targetColumn: string) {
+  const res = await fetch(
+    `${BASE_URL}/ml-prep/${sessionId}/suggest-problem-type?target_column=${encodeURIComponent(targetColumn)}`
+  );
+  if (!res.ok) throw new Error("Failed to suggest problem type");
+  return res.json();
+}
+
+export async function prepareMlSplit(
+  sessionId: string,
+  targetColumn: string,
+  testSize = 0.2,
+  stratify = true,
+  randomState = 42
+) {
+  const res = await fetch(`${BASE_URL}/ml-prep/${sessionId}/split`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      target_column: targetColumn,
+      test_size: testSize,
+      stratify,
+      random_state: randomState,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "ML split failed" }));
+    throw new Error(err.detail || "ML split failed");
+  }
+  return res.json();
+}
+
+export async function getValidationChecklist(sessionId: string, targetColumn?: string): Promise<ValidationReport> {
+  const q = targetColumn ? `?target_column=${encodeURIComponent(targetColumn)}` : "";
+  const res = await fetch(`${BASE_URL}/ml-prep/${sessionId}/validation-checklist${q}`);
+  if (!res.ok) throw new Error("Failed to fetch validation checklist");
+  return res.json();
+}
+
+export async function getAuditTrail(sessionId: string): Promise<{
+  total_operations: number;
+  can_undo: boolean;
+  can_redo: boolean;
+  audit_log: TransformationEntry[];
+}> {
+  const res = await fetch(`${BASE_URL}/history/${sessionId}/audit-trail`);
+  if (!res.ok) throw new Error("Failed to fetch audit trail");
+  return res.json();
+}
+
+export async function undoTransformation(sessionId: string) {
+  const res = await fetch(`${BASE_URL}/history/${sessionId}/undo`, { method: "POST" });
+  if (!res.ok) throw new Error("Undo failed");
+  return res.json();
+}
+
+export async function redoTransformation(sessionId: string) {
+  const res = await fetch(`${BASE_URL}/history/${sessionId}/redo`, { method: "POST" });
+  if (!res.ok) throw new Error("Redo failed");
+  return res.json();
+}
+
+export async function getBeforeAfter(sessionId: string) {
+  const res = await fetch(`${BASE_URL}/history/${sessionId}/before-after`);
+  if (!res.ok) throw new Error("Failed to fetch comparison");
+  return res.json();
+}
+
+export function getExportUrl(
+  sessionId: string,
+  format: "csv" | "excel" | "audit-excel" | "json" | "ml-split-zip" | "report/html" | "report/pdf"
+) {
+  return `${BASE_URL}/export/${sessionId}/${format}`;
+}
+
+// -------------------------------------------------------------
+// Data Balancing Lab API Endpoints
+// -------------------------------------------------------------
+
+export async function getBalancingStatus(sessionId: string): Promise<BalancingStatus> {
+  const res = await fetch(`${BASE_URL}/balancing/${sessionId}/status`);
+  if (!res.ok) throw new Error("Impossible de récupérer le statut de rééquilibrage");
+  return res.json();
+}
+
+export async function previewBalancing(
+  sessionId: string,
+  method: "ROS" | "RUS" | "SMOTE",
+  samplingStrategy = 1.0,
+  kNeighbors = 5
+): Promise<BalancingPreview> {
+  const res = await fetch(`${BASE_URL}/balancing/${sessionId}/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      method,
+      sampling_strategy: samplingStrategy,
+      k_neighbors: kNeighbors,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de la prévisualisation" }));
+    throw new Error(err.detail || "Échec de la prévisualisation");
+  }
+  return res.json();
+}
+
+export async function applyBalancing(
+  sessionId: string,
+  method: "ROS" | "RUS" | "SMOTE",
+  samplingStrategy = 1.0,
+  kNeighbors = 5,
+  randomState = 42
+): Promise<BalancingResult> {
+  const res = await fetch(`${BASE_URL}/balancing/${sessionId}/apply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      method,
+      sampling_strategy: samplingStrategy,
+      k_neighbors: kNeighbors,
+      random_state: randomState,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec du rééquilibrage" }));
+    throw new Error(err.detail || "Échec du rééquilibrage");
+  }
+  return res.json();
+}
