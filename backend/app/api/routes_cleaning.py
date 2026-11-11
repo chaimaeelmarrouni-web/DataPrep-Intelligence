@@ -9,6 +9,7 @@ from app.schemas.requests import (
     ImputeColumnRequest,
     KNNImputeRequest,
     HandleOutliersRequest,
+    TextCleanRequest,
 )
 
 router = APIRouter(prefix="/clean", tags=["Cleaning"])
@@ -152,3 +153,27 @@ async def handle_outliers(session_id: str, payload: HandleOutliersRequest):
         description=desc
     )
     return {"message": "Outliers treatment applied.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/clean-text")
+async def clean_text_columns(session_id: str, payload: TextCleanRequest):
+    """Cleans and standardizes text columns (whitespace stripping, lowercasing, empty to NA)."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    new_df, info = CleaningEngine.clean_text_columns(
+        session.df_current,
+        columns=payload.columns,
+        strip_whitespace=payload.strip_whitespace,
+        lowercase=payload.lowercase,
+        replace_empty_with_na=payload.replace_empty_with_na
+    )
+    desc = f"Nettoyage textuel sur {', '.join(info['columns'])} ({info['modified_cells']} cellules normalisées)."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="TEXT_CLEANING",
+        columns=info["columns"],
+        parameters=payload.model_dump(),
+        description=desc
+    )
+    return {"message": "Text cleaning applied.", "details": info, "shape": list(new_df.shape)}

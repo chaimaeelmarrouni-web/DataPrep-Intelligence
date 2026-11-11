@@ -199,3 +199,201 @@ export interface BalancingResult {
     random_state?: number;
   };
 }
+
+// -------------------------------------------------------------
+// Master Data Science SaaS Extended Types
+// -------------------------------------------------------------
+
+export interface TargetCandidateEvidence {
+  factor: string;
+  weight: number;
+  detail: string;
+}
+
+export interface CandidateTarget {
+  column: string;
+  target_score: number;
+  suggested_subtask: string;
+  suggested_paradigm: string;
+  unique_count: number;
+  missing_pct: number;
+  dtype: string;
+  evidence: TargetCandidateEvidence[];
+}
+
+export interface LearningParadigmAnalysis {
+  recommended_paradigm: "SUPERVISED_CLASSIFICATION" | "SUPERVISED_REGRESSION" | "UNSUPERVISED";
+  recommended_subtask: string;
+  recommended_target: string | null;
+  confidence: number;
+  rationale: string;
+  is_unsupervised_recommended: boolean;
+  candidate_targets: CandidateTarget[];
+  active_target: string | null;
+  active_paradigm: string | null;
+  total_features: number;
+}
+
+export interface ReadinessComponent {
+  name: string;
+  score: number;
+  max_score: number;
+  percentage: number;
+}
+
+export interface ReadinessDeduction {
+  component: string;
+  penalty: number;
+  reason: string;
+  formula: string;
+}
+
+export interface DataReadinessReport {
+  overall_score: number;
+  grade: string;
+  status_label: string;
+  formula: string;
+  components: {
+    completeness: ReadinessComponent;
+    uniqueness: ReadinessComponent;
+    distribution: ReadinessComponent;
+    feature_quality: ReadinessComponent;
+    type_consistency: ReadinessComponent;
+    paradigm_readiness: ReadinessComponent;
+  };
+  total_deductions: number;
+  deductions: ReadinessDeduction[];
+  prescriptive_actions: string[];
+}
+
+export interface SynthesizedDiagnosis {
+  id: string;
+  category: string;
+  severity: "CRITICAL" | "WARNING" | "INFO";
+  feature: string;
+  problem: string;
+  numerical_evidence: string;
+  reasoning: string;
+  proposed_solution: string;
+  scientific_justification: string;
+  expected_impact: string;
+  limitations: string;
+  alternatives: Array<{ method: string; tradeoff: string }>;
+}
+
+export interface LeakageFinding {
+  category: string;
+  severity: "CRITICAL" | "WARNING";
+  feature: string;
+  evidence: string;
+  risk_explanation: string;
+  action: string;
+}
+
+export interface LeakageAudit {
+  overall_status: string;
+  badge_color: "emerald" | "amber" | "rose";
+  critical_count: number;
+  warning_count: number;
+  findings: LeakageFinding[];
+  architecture_checks: {
+    split_integrity: string;
+    resampling_isolation: string;
+    pipeline_isolation: string;
+    target_isolated: boolean;
+  };
+  summary_recommendation: string;
+}
+
+export interface PipelineStep {
+  step_id: string;
+  stage: string;
+  title: string;
+  description: string;
+  action: string;
+  enabled: boolean;
+  parameters: Record<string, any>;
+  justification: string;
+}
+
+export interface PipelineRecommendation {
+  total_steps: number;
+  steps: PipelineStep[];
+  target_column: string | null;
+  paradigm: string | null;
+}
+
+export interface FeatureImportanceItem {
+  feature: string;
+  dtype: string;
+  variance: number;
+  unique_count: number;
+  is_near_constant: boolean;
+  target_correlation: number | null;
+  mutual_info_score: number | null;
+  relative_importance_pct?: number;
+  recommendation: string;
+  rationale: string;
+}
+
+export interface ImputationBenchmarkItem {
+  strategy: string;
+  imputed_value: string | number;
+  new_mean: number;
+  new_std: number;
+  new_skew: number;
+  variance_reduction_pct: number;
+  latency_ms: number;
+  pros: string;
+  cons: string;
+}
+
+export interface ImputationExperimentReport {
+  feature: string;
+  missing_count: number;
+  original_stats: { mean: number; std: number; skew: number };
+  benchmarks: ImputationBenchmarkItem[];
+  recommendation: string;
+}
+
+export interface ScalerBenchmarkItem {
+  scaler: string;
+  description: string;
+  min: number;
+  max: number;
+  mean: number;
+  std: number;
+  skew: number;
+  latency_ms: number;
+}
+
+export interface ScalerExperimentReport {
+  feature: string;
+  original_min: number;
+  original_max: number;
+  original_skew: number;
+  benchmarks: ScalerBenchmarkItem[];
+}
+
+export interface DatasetVersionItem {
+  version: string;
+  label: string;
+  timestamp: string;
+  rows: number;
+  cols: number;
+  operations_count: number;
+}
+
+export interface CopilotResponse {
+  query: string;
+  response: string;
+  provider: string;
+  privacy_guarantee: string;
+  context_summary: {
+    rows: number;
+    columns: number;
+    paradigm: string;
+    target: string | null;
+    health_score: number | string;
+  };
+}

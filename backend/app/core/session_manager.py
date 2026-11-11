@@ -71,6 +71,28 @@ class SessionState:
         self.target_column: Optional[str] = None
         self.ml_split_data: Optional[Dict[str, pd.DataFrame]] = None # {"X_train": ..., "X_test": ..., "y_train": ..., "y_test": ...}
         self.ml_meta: Dict[str, Any] = {}
+        
+        # Learning Paradigm state
+        self.learning_paradigm: Dict[str, Any] = {
+            "paradigm": None,
+            "subtask": None,
+            "target_column": None,
+            "confidence": 0.0,
+            "user_confirmed": False,
+        }
+
+        # Dataset Versioning & Experiment Tracker
+        self.dataset_versions: List[Dict[str, Any]] = [
+            {
+                "version": "v0",
+                "label": "Original Raw Import",
+                "timestamp": self.created_at,
+                "rows": df.shape[0],
+                "cols": df.shape[1],
+                "operations_count": 0,
+                "df_snapshot": df.copy(deep=True),
+            }
+        ]
 
     def commit_transformation(
         self,
@@ -151,6 +173,59 @@ class SessionState:
         self.history_undo.append(self.df_current.copy(deep=True))
         self.df_current = self.history_redo.pop()
         return True
+
+    def create_checkpoint(self, label: str) -> Dict[str, Any]:
+        """Creates an explicit version checkpoint of the current dataset."""
+        v_idx = len(self.dataset_versions)
+        version_id = f"v{v_idx}"
+        v_entry = {
+            "version": version_id,
+            "label": label,
+            "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "rows": self.df_current.shape[0],
+            "cols": self.df_current.shape[1],
+            "operations_count": len(self.audit_log),
+            "df_snapshot": self.df_current.copy(deep=True),
+        }
+        self.dataset_versions.append(v_entry)
+        return {
+            "version": version_id,
+            "label": label,
+            "timestamp": v_entry["timestamp"],
+            "rows": v_entry["rows"],
+            "cols": v_entry["cols"],
+            "operations_count": v_entry["operations_count"],
+        }
+
+    def restore_checkpoint(self, version_id: str) -> bool:
+        """Restores the dataset state to a previously saved checkpoint version."""
+        for v in self.dataset_versions:
+            if v["version"] == version_id:
+                self.history_undo.append(self.df_current.copy(deep=True))
+                self.df_current = v["df_snapshot"].copy(deep=True)
+                self.log_event(
+                    operation="RESTORE_VERSION",
+                    columns=[],
+                    parameters={"restored_version": version_id, "label": v["label"]},
+                    description=f"Restauration du jeu de données vers la version {version_id} ('{v['label']}').",
+                    status="EXÉCUTÉ"
+                )
+                return True
+        return False
+
+    def get_version_history(self) -> List[Dict[str, Any]]:
+        """Returns JSON-serializable list of versions without DataFrame objects."""
+        return [
+            {
+                "version": v["version"],
+                "label": v["label"],
+                "timestamp": v["timestamp"],
+                "rows": v["rows"],
+                "cols": v["cols"],
+                "operations_count": v["operations_count"],
+            }
+            for v in self.dataset_versions
+        ]
 
     def reset_to_raw(self):
         """Resets the dataset to the original imported data."""

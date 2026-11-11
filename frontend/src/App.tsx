@@ -21,9 +21,31 @@ import {
   BrainCircuit,
   Wand2,
   Scale,
+  Bot,
+  Target,
+  Zap,
+  ShieldCheck,
+  Compass,
+  GitBranch,
+  FlaskConical,
+  Activity,
+  ArrowRight,
+  Database,
+  Eye,
+  FileCheck2,
 } from "lucide-react";
 import { Navbar } from "./components/Navbar";
 import { BalancingLab } from "./components/BalancingLab";
+import { DataTensorCenterpiece } from "./components/DataTensorCenterpiece";
+import { ReadinessGauge3D } from "./components/ReadinessGauge3D";
+import { LearningParadigmLab } from "./components/LearningParadigmLab";
+import { IntelligenceDiagnosticsLab } from "./components/IntelligenceDiagnosticsLab";
+import { PipelineBuilderLab } from "./components/PipelineBuilderLab";
+import { LeakageGuardianLab } from "./components/LeakageGuardianLab";
+import { WhatIfExperimentLab } from "./components/WhatIfExperimentLab";
+import { FeatureStudioLab } from "./components/FeatureStudioLab";
+import { CopilotLab } from "./components/CopilotLab";
+import { VersionTrackerLab } from "./components/VersionTrackerLab";
 import {
   HistogramChart,
   BoxplotChart,
@@ -39,6 +61,8 @@ import {
   FeatureRecommendation,
   TransformationEntry,
   ValidationReport,
+  LearningParadigmAnalysis,
+  DataReadinessReport,
 } from "./types";
 
 export default function App() {
@@ -49,7 +73,13 @@ export default function App() {
   const [rawShape, setRawShape] = useState<number[] | null>(null);
   const [columns, setColumns] = useState<string[]>([]);
   const [dtypes, setDtypes] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<string>("upload");
+  const [activeTab, setActiveTab] = useState<string>("overview");
+
+  // Master Intelligence State
+  const [readinessReport, setReadinessReport] = useState<DataReadinessReport | null>(null);
+  const [readinessInitial, setReadinessInitial] = useState<number | null>(null);
+  const [readinessDelta, setReadinessDelta] = useState<number | null>(null);
+  const [learningParadigm, setLearningParadigm] = useState<LearningParadigmAnalysis | null>(null);
 
   // Undo / Redo
   const [canUndo, setCanUndo] = useState(false);
@@ -109,7 +139,7 @@ export default function App() {
   const refreshAll = async (sid: string) => {
     try {
       const [prevData, profData, qualData, recData, auditData, valData, baData] = await Promise.all([
-        api.getDatasetPreview(sid, 12),
+        api.getDatasetPreview(sid, 15),
         api.getDatasetProfile(sid),
         api.getQualityIssues(sid),
         api.getRecommendations(sid),
@@ -142,6 +172,27 @@ export default function App() {
       if (!selectedFeature && prevData.columns && prevData.columns.length > 0) {
         setSelectedFeature(prevData.columns[0]);
       }
+
+      // Fetch Master Intelligence data
+      try {
+        const [readinessRes, paradigmRes] = await Promise.allSettled([
+          api.getDataReadiness(sid),
+          api.getLearningParadigm(sid),
+        ]);
+        if (readinessRes.status === "fulfilled") {
+          setReadinessReport(readinessRes.value.current);
+          setReadinessInitial(readinessRes.value.initial_raw_score);
+          setReadinessDelta(readinessRes.value.delta);
+        }
+        if (paradigmRes.status === "fulfilled") {
+          setLearningParadigm(paradigmRes.value.analysis);
+          if (!targetColumn && paradigmRes.value.analysis.recommended_target) {
+            setTargetColumn(paradigmRes.value.analysis.recommended_target);
+          }
+        }
+      } catch (e) {
+        console.warn("Failed fetching readiness or paradigm", e);
+      }
     } catch (err: any) {
       console.error(err);
     }
@@ -165,8 +216,8 @@ export default function App() {
         setTargetColumn(res.columns[res.columns.length - 1]);
       }
       await refreshAll(res.session_id);
-      setActiveTab("dashboard");
-      showNotification("success", `Dataset '${res.filename}' importé avec succès !`);
+      setActiveTab("overview");
+      showNotification("success", `Dataset '${res.filename}' importé et analysé avec succès !`);
     } catch (err: any) {
       showNotification("error", `Erreur d'import : ${err.message}`);
     } finally {
@@ -355,25 +406,64 @@ export default function App() {
     }
   };
 
-  // Navigation Items
-  const navItems = [
-    { id: "upload", label: "1. Import Universel", icon: Upload },
-    { id: "dashboard", label: "2. Profilage Global", icon: BarChart3, disabled: !sessionId },
-    { id: "features", label: "3. Analyse des Features", icon: Layers, disabled: !sessionId },
-    { id: "quality", label: "4. Qualité & Anomalies", icon: AlertTriangle, disabled: !sessionId },
-    { id: "recommendations", label: "5. Recommandations", icon: Lightbulb, disabled: !sessionId },
-    { id: "cleaning", label: "6. Nettoyage (Cleaning)", icon: Sparkles, disabled: !sessionId },
-    { id: "transform", label: "7. Transformations & Scalers", icon: Sliders, disabled: !sessionId },
-    { id: "mlprep", label: "8. Préparation ML (X/y)", icon: BrainCircuit, disabled: !sessionId },
-    { id: "balancing", label: "9. Data Balancing Lab", icon: Scale, disabled: !sessionId },
-    { id: "beforeafter", label: "10. Avant / Après", icon: TrendingUp, disabled: !sessionId },
-    { id: "audit", label: "11. Journal d'Audit", icon: History, disabled: !sessionId },
-    { id: "validation", label: "12. Validation ML-Ready", icon: CheckCircle2, disabled: !sessionId },
-    { id: "export", label: "13. Export & Rapports", icon: FileDown, disabled: !sessionId },
+  // 5 Pillars Navigation Structure
+  const navPillars = [
+    {
+      title: "1. VUE D'ENSEMBLE",
+      badge: "COCKPIT",
+      items: [
+        { id: "overview", label: "Cockpit 3D & Tensor", icon: Activity, disabled: false, badge: "3D LIVE" },
+        { id: "upload", label: "Import Universel", icon: Upload, disabled: false },
+      ],
+    },
+    {
+      title: "2. INTELLIGENCE DES DONNÉES",
+      badge: "ANALYSE",
+      items: [
+        { id: "dashboard", label: "Profilage Global", icon: BarChart3, disabled: !sessionId },
+        { id: "features", label: "Analyse des Features", icon: Layers, disabled: !sessionId },
+        { id: "quality", label: "Qualité & Diagnostics", icon: AlertTriangle, disabled: !sessionId },
+        { id: "paradigm", label: "Learning Paradigm Lab", icon: Compass, disabled: !sessionId, badge: "IA CORE" },
+        { id: "diagnostics", label: "Diagnostic Décisionnel", icon: BrainCircuit, disabled: !sessionId, badge: "8 AXES" },
+        { id: "recommendations", label: "Recommandations Features", icon: Lightbulb, disabled: !sessionId },
+      ],
+    },
+    {
+      title: "3. PRÉPARATION & FEATURE STUDIO",
+      badge: "STUDIO",
+      items: [
+        { id: "cleaning", label: "Nettoyage & Imputation", icon: Sparkles, disabled: !sessionId },
+        { id: "transform", label: "Transformations & Scalers", icon: Sliders, disabled: !sessionId },
+        { id: "feature_studio", label: "Feature Studio & Sélection", icon: Zap, disabled: !sessionId, badge: "NEW" },
+        { id: "mlprep", label: "Partitionnement Train/Test", icon: Database, disabled: !sessionId },
+        { id: "balancing", label: "Data Balancing Lab", icon: Scale, disabled: !sessionId, badge: "SMOTE" },
+      ],
+    },
+    {
+      title: "4. EXPÉRIMENTATIONS & PIPELINES",
+      badge: "LAB",
+      items: [
+        { id: "what_if", label: "What-If Experiment Lab", icon: FlaskConical, disabled: !sessionId, badge: "BENCHMARK" },
+        { id: "pipeline_builder", label: "Smart Pipeline Builder", icon: GitBranch, disabled: !sessionId, badge: "CODE GEN" },
+        { id: "versions", label: "Snapshots & Rollback", icon: History, disabled: !sessionId, badge: "v0→vN" },
+      ],
+    },
+    {
+      title: "5. VALIDATION, AUDIT & IA",
+      badge: "GOUVERNANCE",
+      items: [
+        { id: "leakage", label: "Data Leakage Guardian", icon: ShieldCheck, disabled: !sessionId, badge: "SÉCURITÉ" },
+        { id: "beforeafter", label: "Comparateur Avant / Après", icon: TrendingUp, disabled: !sessionId },
+        { id: "audit", label: "Journal d'Audit & TP", icon: FileText, disabled: !sessionId },
+        { id: "validation", label: "Validation ML-Ready", icon: CheckCircle2, disabled: !sessionId },
+        { id: "export", label: "Export & Rapports", icon: FileDown, disabled: !sessionId, badge: "EXCEL TP" },
+        { id: "copilot", label: "AI Data Scientist Copilot", icon: Bot, disabled: !sessionId, badge: "HYBRID AI" },
+      ],
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#070A12] text-slate-100 flex flex-col font-sans">
       {/* Top Navbar */}
       <Navbar
         sessionId={sessionId}
@@ -406,55 +496,341 @@ export default function App() {
       {/* Main Body Layout */}
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar Navigation */}
-        <aside className="w-64 border-r border-slate-200 bg-white p-3 flex flex-col justify-between shrink-0">
-          <nav className="space-y-1">
-            <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Workflow de Préparation
-            </div>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => !item.disabled && setActiveTab(item.id)}
-                  disabled={item.disabled}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                    isActive
-                      ? "bg-blue-50 text-blue-700 font-semibold shadow-sm"
-                      : item.disabled
-                      ? "cursor-not-allowed text-slate-300"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon className={`h-4 w-4 ${isActive ? "text-blue-600" : "text-slate-400"}`} />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+        <aside className="w-72 border-r border-slate-800/80 bg-[#0B0F19]/95 p-3 flex flex-col justify-between shrink-0 backdrop-blur-xl select-none">
+          <div className="space-y-4 overflow-y-auto max-h-[calc(100vh-140px)] pr-1">
+            {navPillars.map((pillar, pIdx) => (
+              <div key={pIdx} className="space-y-1">
+                <div className="flex items-center justify-between px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  <span className="truncate">{pillar.title}</span>
+                  {pillar.badge && (
+                    <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[9px] font-mono text-slate-400 border border-slate-700/60">
+                      {pillar.badge}
+                    </span>
+                  )}
+                </div>
 
-          {/* Quick Info card in sidebar */}
-          {summary && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-[11px] space-y-1.5">
-              <div className="flex justify-between text-slate-500">
-                <span>Complétude :</span>
-                <span className="font-semibold text-slate-800">{summary.global_completeness_pct}%</span>
+                <div className="space-y-0.5">
+                  {pillar.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => !item.disabled && setActiveTab(item.id)}
+                        disabled={item.disabled}
+                        className={`group flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
+                          isActive
+                            ? "bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 text-cyan-300 font-semibold border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.15)]"
+                            : item.disabled
+                            ? "cursor-not-allowed text-slate-600 opacity-50"
+                            : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Icon className={`h-3.5 w-3.5 shrink-0 transition ${isActive ? "text-cyan-400" : "text-slate-500 group-hover:text-slate-300"}`} />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                        {item.badge && (
+                          <span className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-tight shrink-0 ${
+                            isActive
+                              ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700/50"
+                              : "bg-slate-800/80 text-slate-500 border border-slate-700/40"
+                          }`}>
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Doublons :</span>
-                <span className="font-semibold text-slate-800">{summary.duplicate_rows}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Transformations :</span>
-                <span className="font-semibold text-blue-600">{auditLog.length}</span>
-              </div>
+            ))}
+          </div>
+
+          {/* Telemetry card at bottom of sidebar */}
+          <div className="mt-3 rounded-xl border border-slate-800/90 bg-slate-900/60 p-3 text-[11px] space-y-1.5 backdrop-blur-md">
+            <div className="flex items-center justify-between text-slate-400">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                Readiness Score :
+              </span>
+              <span className="font-bold text-cyan-300 font-mono">
+                {readinessReport ? `${readinessReport.overall_score}/100` : summary?.health?.score ? `${summary.health.score}/100` : "En attente"}
+              </span>
             </div>
-          )}
+            <div className="flex justify-between text-slate-400">
+              <span>Complétude globale :</span>
+              <span className="font-semibold text-slate-200 font-mono">
+                {summary ? `${summary.global_completeness_pct}%` : "—"}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Actions traçables :</span>
+              <span className="font-semibold text-indigo-400 font-mono">{auditLog.length}</span>
+            </div>
+          </div>
         </aside>
 
         {/* Content Area */}
         <main className="flex-1 overflow-y-auto p-6 max-w-7xl mx-auto w-full">
+          {/* TAB 0: OVERVIEW & 3D COCKPIT */}
+          {activeTab === "overview" && !sessionId && (
+            <div className="space-y-8 py-4">
+              <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-indigo-950/30 to-slate-950 p-10 shadow-2xl backdrop-blur-2xl">
+                <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+
+                <div className="relative z-10 max-w-3xl space-y-6">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-950/40 px-3.5 py-1 text-xs font-semibold text-cyan-300">
+                    <Activity className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
+                    <span>Plateforme Professionnelle de Data Preparation & ML Preprocessing</span>
+                  </div>
+
+                  <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+                    DataPrep <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">Intelligence</span>
+                  </h1>
+
+                  <p className="text-base text-slate-300 leading-relaxed">
+                    Environnement unifié d'ingénierie des données scientifiques : diagnostic décisionnel automatique, prévention stricte du data leakage, rééquilibrage avancé (ROS, RUS, SMOTE), traçabilité intégrale et export de pipelines scikit-learn reproductibles.
+                  </p>
+
+                  <div className="flex flex-wrap gap-4 pt-2">
+                    <button
+                      onClick={() => setActiveTab("upload")}
+                      className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-cyan-500/25 hover:from-cyan-400 hover:to-blue-500 transition-all hover:scale-105"
+                    >
+                      <Upload className="h-4 w-4" />
+                      <span>Importer un Dataset pour Démarrer</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Feature Pillars Showcase */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="rounded-2xl border border-slate-800/80 bg-slate-900/40 p-6 backdrop-blur-xl space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-950 border border-cyan-800/50 text-cyan-400">
+                    <Compass className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-white">Learning Paradigm Intelligence</h3>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Détection automatique du paradigme (Supervisé classification/régression vs Non-Supervisé) avec scoring multi-critères explicable des variables cibles candidates.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-800/80 bg-slate-900/40 p-6 backdrop-blur-xl space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-950 border border-indigo-800/50 text-indigo-400">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-white">Data Leakage Guardian</h3>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Audit de sécurité à 6 points garantissant une étanchéité absolue entre Train et Test : fit des scalers exclusif sur Train, isolement du SMOTE.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-800/80 bg-slate-900/40 p-6 backdrop-blur-xl space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-950 border border-emerald-800/50 text-emerald-400">
+                    <GitBranch className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-white">Pipeline Builder & What-If Lab</h3>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Générateur de code Python Scikit-Learn prêt pour la production et banc d'essai comparatif empirique en temps réel (Imputation, Scalers).
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "overview" && sessionId && (
+            <div className="space-y-6">
+              {/* Header Telemetry Banner */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 p-6 shadow-xl backdrop-blur-xl">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-cyan-400">
+                      Telemetry & Visual Data Core
+                    </span>
+                  </div>
+                  <h2 className="mt-1 text-2xl font-black tracking-tight text-white">
+                    Cockpit 3D & Intelligence Globale
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400 max-w-xl">
+                    Visualisation temps réel de la structure tensorielle, score de préparation prédictif ML-Ready et détection de paradigme d'apprentissage.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setActiveTab("paradigm")}
+                    className="flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-950/40 px-3.5 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-900/50 hover:border-cyan-500 transition shadow-sm"
+                  >
+                    <Compass className="h-4 w-4 text-cyan-400" />
+                    <span>Paradigm Lab</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("leakage")}
+                    className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-900/50 hover:border-rose-500 transition shadow-sm"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-rose-400" />
+                    <span>Leakage Guardian</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("copilot")}
+                    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95 transition shadow-lg shadow-indigo-500/25"
+                  >
+                    <Bot className="h-4 w-4" />
+                    <span>Copilot IA</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3D Centerpiece & Readiness Gauge Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <div className="lg:col-span-7 flex flex-col">
+                  <DataTensorCenterpiece
+                    nRows={shape?.[0] || 0}
+                    nCols={shape?.[1] || 0}
+                    healthScore={readinessReport?.overall_score ?? summary?.health?.score ?? 0}
+                    healthGrade={summary?.health?.grade ?? "B"}
+                    paradigm={learningParadigm?.recommended_paradigm ?? null}
+                    targetColumn={targetColumn || learningParadigm?.recommended_target || null}
+                    operationsCount={auditLog.length}
+                    onExploreDiagnostics={() => setActiveTab("diagnostics")}
+                    onOpenPipeline={() => setActiveTab("pipeline_builder")}
+                  />
+                </div>
+                <div className="lg:col-span-5 flex flex-col">
+                  <ReadinessGauge3D
+                    report={readinessReport}
+                    initialScore={readinessInitial ?? undefined}
+                    delta={readinessDelta ?? undefined}
+                    onNavigateToTab={(tabId) => setActiveTab(tabId)}
+                  />
+                </div>
+              </div>
+
+              {/* Quick Paradigm & Architecture Telemetry */}
+              {learningParadigm && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-md">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Paradigme Détecté
+                    </div>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-base font-bold text-cyan-300">
+                        {learningParadigm.recommended_paradigm.includes("SUPERVISED") ? "Supervisé" : "Non-Supervisé"}
+                      </span>
+                      <span className="rounded bg-cyan-950 px-2 py-0.5 text-[10px] font-mono text-cyan-400 border border-cyan-800">
+                        {learningParadigm.recommended_subtask.replace("_", " ")}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Confiance : {(learningParadigm.confidence * 100).toFixed(0)}% • Algorithme déterministe
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-md">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Cible Recommandée (y)
+                    </div>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-base font-bold text-indigo-300">
+                        {learningParadigm.recommended_target || "Aucune (Clustering)"}
+                      </span>
+                      {learningParadigm.candidate_targets?.[0] && (
+                        <span className="rounded bg-indigo-950 px-2 py-0.5 text-[10px] font-mono text-indigo-400 border border-indigo-800">
+                          Score {learningParadigm.candidate_targets[0].target_score}/100
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-400 truncate">
+                      {learningParadigm.rationale || "Paradigme non-supervisé sans target explicite"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-md">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Gouvernance & Audit TP
+                    </div>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-base font-bold text-emerald-300">
+                        {auditLog.length} Actions Traçables
+                      </span>
+                      <span className="rounded bg-emerald-950 px-2 py-0.5 text-[10px] font-mono text-emerald-400 border border-emerald-800">
+                        Excel 6-Sheets
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Conforme 100% exigences académiques & reproductibilité scikit-learn
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Live Dataset Table Preview */}
+              {previewRows.length > 0 && (
+                <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl backdrop-blur-xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Eye className="h-4 w-4 text-cyan-400" />
+                        <span>Aperçu Dynamique du Dataset</span>
+                        <span className="text-xs font-mono font-normal text-slate-400">
+                          ({shape?.[0]} lignes × {shape?.[1]} colonnes)
+                        </span>
+                      </h3>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-mono">15 premières lignes affichées</span>
+                  </div>
+
+                  <div className="overflow-x-auto rounded-lg border border-slate-800">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-300">
+                        <tr>
+                          {columns.map((col) => (
+                            <th key={col} className="px-3 py-2 font-semibold whitespace-nowrap">
+                              <div className="flex flex-col">
+                                <span className="text-slate-200">{col}</span>
+                                <span className="text-[10px] font-mono font-normal text-slate-500">
+                                  {dtypes[col] || "object"}
+                                </span>
+                              </div>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/60 bg-slate-900/40 text-slate-300">
+                        {previewRows.slice(0, 10).map((row, idx) => (
+                          <tr key={idx} className="hover:bg-slate-800/40 transition font-mono text-[11px]">
+                            {columns.map((col) => {
+                              const val = row[col];
+                              const isNull = val === null || val === undefined;
+                              return (
+                                <td key={col} className="px-3 py-1.5 whitespace-nowrap">
+                                  {isNull ? (
+                                    <span className="rounded bg-rose-950/60 px-1 py-0.5 text-[10px] text-rose-400">
+                                      NaN
+                                    </span>
+                                  ) : typeof val === "number" ? (
+                                    <span className="text-cyan-300">{Number.isInteger(val) ? val : val.toFixed(4)}</span>
+                                  ) : (
+                                    <span className="text-slate-300">{String(val)}</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* TAB 1: UPLOAD */}
           {activeTab === "upload" && (
             <div className="space-y-6">
@@ -1648,6 +2024,61 @@ export default function App() {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB: LEARNING PARADIGM LAB */}
+          {activeTab === "paradigm" && sessionId && (
+            <LearningParadigmLab
+              sessionId={sessionId}
+              onRefreshSession={() => refreshAll(sessionId)}
+              onNavigateToTab={(tabId) => setActiveTab(tabId)}
+              showNotification={showNotification}
+            />
+          )}
+
+          {/* TAB: INTELLIGENCE DIAGNOSTICS LAB */}
+          {activeTab === "diagnostics" && sessionId && (
+            <IntelligenceDiagnosticsLab sessionId={sessionId} />
+          )}
+
+          {/* TAB: FEATURE STUDIO & SELECTION */}
+          {activeTab === "feature_studio" && sessionId && (
+            <FeatureStudioLab
+              sessionId={sessionId}
+              columns={columns}
+              targetColumn={targetColumn || null}
+              onRefreshSession={() => refreshAll(sessionId)}
+              showNotification={showNotification}
+            />
+          )}
+
+          {/* TAB: WHAT-IF EXPERIMENT LAB */}
+          {activeTab === "what_if" && sessionId && (
+            <WhatIfExperimentLab sessionId={sessionId} columns={columns} />
+          )}
+
+          {/* TAB: SMART PIPELINE BUILDER */}
+          {activeTab === "pipeline_builder" && sessionId && (
+            <PipelineBuilderLab sessionId={sessionId} />
+          )}
+
+          {/* TAB: VERSION TRACKER & SNAPSHOTS */}
+          {activeTab === "versions" && sessionId && (
+            <VersionTrackerLab
+              sessionId={sessionId}
+              onRefreshSession={() => refreshAll(sessionId)}
+              showNotification={showNotification}
+            />
+          )}
+
+          {/* TAB: DATA LEAKAGE GUARDIAN */}
+          {activeTab === "leakage" && sessionId && (
+            <LeakageGuardianLab sessionId={sessionId} />
+          )}
+
+          {/* TAB: AI DATA SCIENTIST COPILOT */}
+          {activeTab === "copilot" && sessionId && (
+            <CopilotLab sessionId={sessionId} />
           )}
         </main>
       </div>

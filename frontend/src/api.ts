@@ -8,6 +8,16 @@ import {
   BalancingStatus,
   BalancingPreview,
   BalancingResult,
+  LearningParadigmAnalysis,
+  DataReadinessReport,
+  SynthesizedDiagnosis,
+  LeakageAudit,
+  PipelineRecommendation,
+  FeatureImportanceItem,
+  ImputationExperimentReport,
+  ScalerExperimentReport,
+  DatasetVersionItem,
+  CopilotResponse,
 } from "./types";
 
 const BASE_URL = "/api/v1";
@@ -372,5 +382,241 @@ export async function applyBalancing(
     const err = await res.json().catch(() => ({ detail: "Échec du rééquilibrage" }));
     throw new Error(err.detail || "Échec du rééquilibrage");
   }
+  return res.json();
+}
+
+// -------------------------------------------------------------
+// Learning Paradigm Intelligence API
+// -------------------------------------------------------------
+
+export async function getLearningParadigm(sessionId: string): Promise<{
+  analysis: LearningParadigmAnalysis;
+  session_state: Record<string, any>;
+}> {
+  const res = await fetch(`${BASE_URL}/paradigm/${sessionId}/analyze`);
+  if (!res.ok) throw new Error("Impossible d'analyser le paradigme d'apprentissage.");
+  return res.json();
+}
+
+export async function setLearningParadigm(
+  sessionId: string,
+  paradigm: string,
+  subtask?: string,
+  targetColumn?: string | null
+): Promise<any> {
+  const res = await fetch(`${BASE_URL}/paradigm/${sessionId}/set`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      paradigm,
+      subtask,
+      target_column: targetColumn,
+      user_confirmed: true,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de configuration du paradigme" }));
+    throw new Error(err.detail || "Échec de configuration du paradigme");
+  }
+  return res.json();
+}
+
+// -------------------------------------------------------------
+// Data Readiness Score & Intelligence API
+// -------------------------------------------------------------
+
+export async function getDataReadiness(sessionId: string): Promise<{
+  current: DataReadinessReport;
+  initial_raw_score: number;
+  delta: number;
+}> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/readiness-score`);
+  if (!res.ok) throw new Error("Impossible de calculer le Data Readiness Score.");
+  return res.json();
+}
+
+export async function getSynthesizedDiagnostics(sessionId: string): Promise<{
+  total_diagnoses: number;
+  diagnoses: SynthesizedDiagnosis[];
+}> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/diagnostics`);
+  if (!res.ok) throw new Error("Impossible de récupérer les diagnostics de synthèse.");
+  return res.json();
+}
+
+export async function getLeakageAudit(sessionId: string): Promise<LeakageAudit> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/leakage-audit`);
+  if (!res.ok) throw new Error("Impossible d'exécuter l'audit de fuite de données.");
+  return res.json();
+}
+
+export async function getPipelineRecommendations(sessionId: string): Promise<PipelineRecommendation> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/pipeline-recommendations`);
+  if (!res.ok) throw new Error("Impossible de générer le pipeline recommandé.");
+  return res.json();
+}
+
+export async function getPipelineCode(sessionId: string): Promise<{ filename: string; code: string }> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/pipeline-code`);
+  if (!res.ok) throw new Error("Impossible de générer le code Python.");
+  return res.json();
+}
+
+export async function getImputationExperiment(sessionId: string, column: string): Promise<ImputationExperimentReport> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/experiments/imputation?column=${encodeURIComponent(column)}`);
+  if (!res.ok) throw new Error("Échec de l'expérimentation d'imputation.");
+  return res.json();
+}
+
+export async function getScalerExperiment(sessionId: string, column: string): Promise<ScalerExperimentReport> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/experiments/scalers?column=${encodeURIComponent(column)}`);
+  if (!res.ok) throw new Error("Échec de l'expérimentation des scalers.");
+  return res.json();
+}
+
+export async function askCopilot(sessionId: string, prompt: string): Promise<CopilotResponse> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/copilot/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+  });
+  if (!res.ok) throw new Error("Le Copilot IA n'a pas pu traiter la demande.");
+  return res.json();
+}
+
+export async function getDatasetVersions(sessionId: string): Promise<{
+  versions: DatasetVersionItem[];
+  total_versions: number;
+}> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/versions`);
+  if (!res.ok) throw new Error("Impossible de récupérer l'historique des versions.");
+  return res.json();
+}
+
+export async function createCheckpointVersion(sessionId: string, label: string): Promise<any> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/versions/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label }),
+  });
+  if (!res.ok) throw new Error("Échec de création du checkpoint.");
+  return res.json();
+}
+
+export async function restoreCheckpointVersion(sessionId: string, version: string): Promise<any> {
+  const res = await fetch(`${BASE_URL}/intelligence/${sessionId}/versions/restore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version }),
+  });
+  if (!res.ok) throw new Error("Échec de la restauration de version.");
+  return res.json();
+}
+
+// -------------------------------------------------------------
+// Feature Selection & Advanced Transformations API
+// -------------------------------------------------------------
+
+export async function getFeatureImportance(sessionId: string): Promise<{
+  features: FeatureImportanceItem[];
+  target_column: string | null;
+  total_evaluated: number;
+}> {
+  const res = await fetch(`${BASE_URL}/features/${sessionId}/importance`);
+  if (!res.ok) throw new Error("Impossible d'évaluer l'importance des features.");
+  return res.json();
+}
+
+export async function applyVarianceThreshold(sessionId: string, threshold = 0.01) {
+  const res = await fetch(`${BASE_URL}/features/${sessionId}/variance-threshold`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ threshold }),
+  });
+  if (!res.ok) throw new Error("Échec du filtre de variance.");
+  return res.json();
+}
+
+export async function applyCorrelationFilter(sessionId: string, threshold = 0.90) {
+  const res = await fetch(`${BASE_URL}/features/${sessionId}/correlation-filter`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ threshold }),
+  });
+  if (!res.ok) throw new Error("Échec du filtre de corrélation.");
+  return res.json();
+}
+
+export async function applyTopKSelection(sessionId: string, kTop = 10) {
+  const res = await fetch(`${BASE_URL}/features/${sessionId}/top-k-selection`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ k_top: kTop }),
+  });
+  if (!res.ok) throw new Error("Échec de la sélection Top-K.");
+  return res.json();
+}
+
+export async function powerTransform(sessionId: string, columns: string[], method = "YEO_JOHNSON") {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/power-transform`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, method }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de transformation de puissance" }));
+    throw new Error(err.detail || "Échec de transformation de puissance");
+  }
+  return res.json();
+}
+
+export async function frequencyEncode(sessionId: string, columns: string[]) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/frequency-encode`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns }),
+  });
+  if (!res.ok) throw new Error("Échec de l'encodage par fréquence.");
+  return res.json();
+}
+
+export async function createMathFeature(sessionId: string, colA: string, colB: string, operation = "RATIO", customName?: string) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/math-feature`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ col_a: colA, col_b: colB, operation, custom_name: customName }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de création de la feature mathématique" }));
+    throw new Error(err.detail || "Échec de création de la feature mathématique");
+  }
+  return res.json();
+}
+
+export async function binFeature(sessionId: string, column: string, nBins = 5, strategy = "QUANTILE", customName?: string) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/bin-feature`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, n_bins: nBins, strategy, custom_name: customName }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de discrétisation" }));
+    throw new Error(err.detail || "Échec de discrétisation");
+  }
+  return res.json();
+}
+
+export async function cleanTextColumns(sessionId: string, columns: string[], stripWhitespace = true, lowercase = false, replaceEmptyWithNa = true) {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/clean-text`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      columns,
+      strip_whitespace: stripWhitespace,
+      lowercase,
+      replace_empty_with_na: replaceEmptyWithNa,
+    }),
+  });
+  if (!res.ok) throw new Error("Échec du nettoyage textuel.");
   return res.json();
 }

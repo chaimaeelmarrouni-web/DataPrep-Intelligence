@@ -229,3 +229,40 @@ class CleaningEngine:
             "rows_after": len(df_cleaned),
         }
         return df_cleaned, info
+
+    @classmethod
+    def clean_text_columns(
+        cls,
+        df: pd.DataFrame,
+        columns: List[str],
+        strip_whitespace: bool = True,
+        lowercase: bool = False,
+        replace_empty_with_na: bool = True
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+        """Standardizes text/categorical columns by stripping whitespace and normalizing case."""
+        df_cleaned = df.copy()
+        target_cols = [c for c in columns if c in df.columns]
+
+        modified_cells = 0
+        for col in target_cols:
+            if df_cleaned[col].dtype == object or pd.api.types.is_string_dtype(df_cleaned[col]):
+                s = df_cleaned[col].astype(str)
+                orig_s = s.copy()
+                if strip_whitespace:
+                    s = s.str.strip()
+                if lowercase:
+                    s = s.str.lower()
+                if replace_empty_with_na:
+                    s = s.replace({"": np.nan, "nan": np.nan, "none": np.nan, "null": np.nan})
+                df_cleaned[col] = s
+                modified_cells += int((orig_s != s).sum())
+
+        info = {
+            "operation": "TEXT_CLEANING",
+            "columns": target_cols,
+            "strip_whitespace": strip_whitespace,
+            "lowercase": lowercase,
+            "replace_empty_with_na": replace_empty_with_na,
+            "modified_cells": modified_cells,
+        }
+        return df_cleaned, info

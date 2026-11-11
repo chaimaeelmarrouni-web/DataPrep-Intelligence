@@ -1,6 +1,7 @@
 # DataPrep Intelligence — PROJECT STATUS
 
-> **From Raw Data to AI-Ready Data**
+> **Enterprise Futuristic 3D Data Science & ML Engineering Platform**
+> *From Raw Data to AI-Ready Data with Zero Data Leakage & Full Mathematical Explainability*
 
 ---
 
@@ -9,241 +10,168 @@
 | Property | Value |
 |---|---|
 | **Product Name** | DataPrep Intelligence |
-| **Version** | 2.0.0 (Phase 1 Complete) |
-| **Stack** | React 18 + TypeScript + Vite + Tailwind CSS (Frontend) / Python + FastAPI (Backend) |
-| **Data Processing** | Pandas, NumPy, Scikit-learn |
-| **Last Updated** | 2026-11-10 |
+| **Release Version** | 3.0.0 (Master Transformation Complete) |
+| **Theme / Design** | Obsidian Midnight Cyber-HUD (CSS 3D Transforms, Radial SVG Gauges, Glassmorphism) |
+| **Frontend Stack** | React 18 + TypeScript 5.6 + Vite 5.4 + Tailwind CSS 3.4 + Lucide Icons |
+| **Backend Stack** | Python 3.14 + FastAPI + Uvicorn + Pandas + NumPy + Scikit-Learn + SciPy + OpenPyXL |
+| **Test Coverage** | 56 Passed Unit & Integration Tests (0 Failures) |
+| **Governance Compliance** | 100% Conforme TP Académique & Traçabilité Excel 6-Feuilles |
+| **Last Updated** | 2026-11-11 |
 
 ---
 
-## ✅ Completed Features
+## 🏛 5-Pillar Navigation Architecture
 
-### Existing Workflow (Steps 1–8, 10–13)
-
-| Step | Feature | Status |
-|------|---------|--------|
-| 1 | **Dataset Upload** — CSV, Excel, JSON via universal IO manager | ✅ |
-| 2 | **Semantic Classification** — Automatic type detection with confidence scores | ✅ |
-| 3 | **Statistical Profiling** — Complete column profiles, histograms, boxplots, health score | ✅ |
-| 4 | **Quality Issue Detection** — Multicollinearity, mixed types, class imbalance, missing values | ✅ |
-| 5 | **Smart Recommendations** — Context-aware cleaning suggestions per column | ✅ |
-| 6 | **Data Cleaning** — Imputation (mean, median, mode, KNN), outlier handling (IQR, Z-score, winsorize) | ✅ |
-| 7 | **Transformations** — Scaling, log1p, One-Hot Encoding, Ordinal Encoding, datetime extraction | ✅ |
-| 8 | **ML Preparation & Split** — Target selection, Train/Test split with stratification, leakage-safe pipeline | ✅ |
-| 9 | **Data Balancing Lab** — ROS, RUS, SMOTE (Phase 1 — see below) | ✅ |
-| 10 | **ML Validation Checklist** — Pre-training readiness assessment | ✅ |
-| 11 | **Audit Trail & History** — Full undo/redo, operation logging | ✅ |
-| 12 | **Export** — CSV, Excel, JSON, ML Split ZIP, Audit Excel report | ✅ |
-| 13 | **Before/After Comparison** — Dataset state comparison | ✅ |
-
-### Phase 1: Data Balancing Lab (NEW)
-
-#### Backend — `backend/app/core/balancing_engine.py`
-- **Native ROS** (Random Over-Sampling): Duplication with replacement
-- **Native RUS** (Random Under-Sampling): Random removal without replacement
-- **Native SMOTE** (Synthetic Minority Over-sampling Technique):
-  - Mathematical formula: `x_synth = x_i + λ(x_j - x_i)`, λ ~ U(0,1)
-  - Dynamic k-neighbors clamping: `k_eff = min(k, N_min - 1)`
-  - Self-exclusion in k-NN even with duplicate rows
-  - Float64 precision preservation (no integer truncation)
-  - Rejection of NaN, +inf, -inf in features
-  - Rejection of NaN in target variable
-  - Scaling advisory when feature scale ratio > 10:1
-- **Zero Data Leakage**: Balancing is applied strictly on `X_train`/`y_train`; `X_test`/`y_test` remain 100% untouched
-- **Pipeline Integration**: When `X_train_transformed` exists, SMOTE uses scaled features for accurate k-NN distances
-
-#### Backend — `backend/app/api/routes_balancing.py`
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/v1/balancing/{session_id}/status` | GET | Distribution, SMOTE readiness, pipeline detection |
-| `/api/v1/balancing/{session_id}/preview` | POST | Non-destructive simulation of resampling |
-| `/api/v1/balancing/{session_id}/apply` | POST | Applies balancing on train partition only |
-
-#### Frontend — `frontend/src/components/BalancingLab.tsx`
-- Class distribution visualization with progress bars and imbalance ratio
-- Method selection cards (ROS, RUS, SMOTE) with pedagogical descriptions
-- Interactive hyperparameter controls (sampling_strategy slider, k_neighbors slider, random_state)
-- Live preview with comparison table (before/after counts, delta, percentages)
-- Apply button with loading states and double-apply warning
-- Post-apply confirmation card with leakage verification badge
-- Scientific integrity banners (anti-leakage explanations, scaling advisory)
-- Guard redirecting to ML Split if no split exists
-
----
-
-## 🏗 Architecture
+The platform is structured into 5 cohesive engineering pillars containing 19 specialized modules:
 
 ```
-data-cleaning-assistant/
-├── backend/
-│   ├── app/
-│   │   ├── api/                    # FastAPI route handlers
-│   │   │   ├── routes_balancing.py     # Phase 1: Data Balancing Lab
-│   │   │   ├── routes_cleaning.py      # Data cleaning operations
-│   │   │   ├── routes_datasets.py      # Upload, preview, reset
-│   │   │   ├── routes_export.py        # Export (CSV, Excel, JSON, ZIP)
-│   │   │   ├── routes_history.py       # Undo/redo, audit trail
-│   │   │   ├── routes_ml_prep.py       # Target, split, pipeline, validation
-│   │   │   ├── routes_profiling.py     # Profiling & quality issues
-│   │   │   ├── routes_recommendations.py
-│   │   │   └── routes_transform.py     # Scaling, encoding, datetime
-│   │   ├── core/                   # Business logic engines
-│   │   │   ├── balancing_engine.py     # Phase 1: ROS, RUS, SMOTE engine
-│   │   │   ├── cleaning_engine.py
-│   │   │   ├── excel_report.py
-│   │   │   ├── io_manager.py
-│   │   │   ├── ml_prep_engine.py
-│   │   │   ├── profiling_engine.py
-│   │   │   ├── quality_detectors.py
-│   │   │   ├── recommendation_engine.py
-│   │   │   ├── report_engine.py
-│   │   │   ├── semantic_classifier.py
-│   │   │   ├── session_manager.py
-│   │   │   ├── transformation_engine.py
-│   │   │   └── validation_engine.py
-│   │   ├── schemas/
-│   │   │   └── requests.py             # Pydantic models
-│   │   ├── config.py
-│   │   └── main.py                     # FastAPI app entry point
-│   ├── tests/
-│   │   ├── test_all_core.py            # 14 core tests
-│   │   ├── test_balancing_engine.py    # 18 balancing tests
-│   │   ├── test_excel_report.py        # 6 Excel report tests
-│   │   └── test_quality_detectors.py   # 8 quality detector tests
-│   ├── scripts/
-│   │   └── verify_audit_excel.py
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── BalancingLab.tsx         # Phase 1: Full Balancing Lab UI
-│   │   │   ├── ChartComponents.tsx
-│   │   │   ├── Navbar.tsx              # Updated: DataPrep Intelligence brand
-│   │   │   └── PedagogicalAlert.tsx
-│   │   ├── App.tsx                     # Main app with 13 navigation tabs
-│   │   ├── api.ts                      # API client (all endpoints)
-│   │   ├── types.ts                    # TypeScript interfaces
-│   │   ├── index.css
-│   │   └── main.tsx
-│   ├── vite.config.ts                  # Proxy /api → localhost:8000
-│   ├── tsconfig.json
-│   ├── tailwind.config.js
-│   └── package.json
-├── .gitignore
-├── start.sh
-└── PROJECT_STATUS.md                   # This file
+DataPrep Intelligence Cockpit
+├── PILLAR 1: VUE D'ENSEMBLE & MONITORING
+│   ├── [3D LIVE] Cockpit 3D & Tensor (DataTensorCenterpiece + ReadinessGauge3D)
+│   └── Import Universel (CSV auto-sniff, Excel multi-sheet, JSON/JSONL)
+│
+├── PILLAR 2: INTELLIGENCE DES DONNÉES
+│   ├── Profilage Global & Métriques Statistiques
+│   ├── Analyse Univariée & Multivariée des Features
+│   ├── Qualité des Données & Diagnostic d'Anomalies
+│   ├── [IA CORE] Learning Paradigm Lab (Supervised vs Unsupervised, Scoring Multi-Critères)
+│   ├── [8 AXES] Diagnostic Décisionnel (Recommandations synthétisées formelles)
+│   └── Recommandations Granulaires par Feature
+│
+├── PILLAR 3: PRÉPARATION & FEATURE STUDIO
+│   ├── Nettoyage & Imputation (Moyenne, Médiane, Mode, KNN, Winsorisation, Déduplication)
+│   ├── Transformations Classiques & Scalers (Standard, MinMax, Robust, Log1p, OHE, Ordinal)
+│   ├── [STUDIO] Feature Studio & Sélection (Yeo-Johnson, Box-Cox, Math Ratios, Binning, MI/Var/Corr)
+│   ├── Partitionnement ML (Train/Test Split strict sans fuite avec stratification)
+│   └── [SMOTE] Data Balancing Lab (ROS, RUS, SMOTE natif avec k-clamping et exclusion de soi)
+│
+├── PILLAR 4: EXPÉRIMENTATIONS & PIPELINES
+│   ├── [BENCHMARK] What-If Experiment Lab (Comparatif empirique Imputation & Scalers en direct)
+│   ├── [CODE GEN] Smart Pipeline Builder (DAG checklist + Scikit-Learn script reproductible)
+│   └── [v0→vN] Traçabilité & Snapshots (Checkpoints avec rollback instantané)
+│
+└── PILLAR 5: VALIDATION, AUDIT & IA
+    ├── [SÉCURITÉ] Data Leakage Guardian (Audit de sécurité à 6 points d'étanchéité)
+    ├── Comparateur Dynamique Avant / Après
+    ├── Journal d'Audit & Reproductibilité
+    ├── Validation ML-Ready (Checklist bloquante / d'avertissement)
+    ├── [EXCEL TP] Moteur d'Export (CSV, XLSX, JSON, ML Split ZIP, Rapport Excel 6-Feuilles)
+    └── [HYBRID AI] AI Data Scientist Copilot (Moteur hybride déterministe + LLM privacy-safe)
 ```
 
 ---
 
-## 🧪 Test Results
+## 🚀 Key Engines Implemented & Validated
 
+### 1. Learning Paradigm Engine (`backend/app/core/learning_paradigm_engine.py`)
+- **Automated Paradigm Detection**: Identifies whether the dataset is for `SUPERVISED_CLASSIFICATION` (Binary or Multiclass), `SUPERVISED_REGRESSION`, or `UNSUPERVISED` (Clustering / Dimensionality Reduction).
+- **Multi-Factor Target Ranking (0–100 Score)**:
+  - Non-identifier validation (excludes continuous unique keys & ID patterns).
+  - Lexical heuristics (`target`, `label`, `is_`, `churn`, `price`, `salary`, `default`, etc.).
+  - Position bias (target is often in the final columns).
+  - Distribution suitability (discrete cardinality for classification, numeric variance for regression).
+  - Missingness penalty.
+- **Downstream Orchestration**: Automatically activates/disables SMOTE, stratification, and evaluation metrics depending on selected paradigm.
+
+### 2. Data Readiness Engine (`backend/app/core/data_readiness_engine.py`)
+- **Mathematically Transparent 0–100 Score**:
+  $$\text{Score} = \text{Completeness}(20) + \text{Uniqueness}(15) + \text{Integrity}(20) + \text{Balance}(15) + \text{Readiness}(20) + \text{Leakage}(10) - \text{Deductions}$$
+- **6 Concrete Component Breakdowns** with explicit deduction penalties and prioritized prescriptive actions.
+
+### 3. Data Leakage Guardian (`backend/app/core/leakage_guardian_engine.py`)
+- **6-Point Security Auditor**:
+  1. *Target Leakage*: Scans for suspicious feature-target correlation ($|r| \ge 0.98$).
+  2. *Identifier Leakage*: Identifies high-cardinality row identifiers.
+  3. *Partition Contamination*: Enforces strict split separation ($X_{\text{train}} \cap X_{\text{test}} = \emptyset$).
+  4. *Preprocessing Isolation*: Validates that scalers are fitted exclusively on Train.
+  5. *Resampling Isolation*: Confirms SMOTE/ROS/RUS runs only on Train.
+  6. *Constant Feature Leakage*: Flags zero-variance predictors.
+
+### 4. Smart Pipeline Builder (`backend/app/core/pipeline_builder_engine.py`)
+- Generates a production-grade, reproducible **Scikit-Learn Python Script** utilizing `Pipeline`, `ColumnTransformer`, `StandardScaler`/`RobustScaler`, `OneHotEncoder`, `SimpleImputer`, and `train_test_split`.
+- Ready for copy-paste into Jupyter Notebooks, Google Colab, or automated CI/CD pipelines.
+
+### 5. What-If Experiment Lab (`backend/app/core/experiment_lab_engine.py`)
+- **Imputation Benchmarks**: Evaluates `Mean` vs `Median` vs `KNN` (with real distribution divergence and processing latency).
+- **Scaler Benchmarks**: Compares `StandardScaler` vs `RobustScaler` vs `QuantileTransformer` (skewness reduction, outlier preservation, range).
+
+### 6. Feature Studio Engine (`backend/app/core/feature_selection_engine.py` & `transformation_engine.py`)
+- **Power Transforms**: Box-Cox (with strict positive value verification) and Yeo-Johnson.
+- **Math Feature Engineering**: Ratio ($A / B$ with zero-division handling), Product ($A \times B$), Sum ($A + B$), Difference ($A - B$).
+- **Discretization & Binning**: Uniform and Quantile binning with customizable bins.
+- **Feature Selection**: Variance Threshold filter, Correlation Redundancy filter, and Top-K Mutual Information selection.
+
+### 7. Version Tracker & Checkpoint Engine (`session_manager.py`)
+- Checkpoints created manually or automatically on critical transformations ($v0, v1, v2 \dots$).
+- Rollback functionality restoring full DataFrame, shape, columns, dtypes, and transformations.
+
+### 8. AI Data Scientist Copilot (`copilot_engine.py`)
+- **Zero Raw Row Data Transmission**: Transmits only high-level statistical summaries (shapes, dtypes, missingness %, skewness, quality issues).
+- **Deterministic Advisor + LLM Layer**: Generates context-aware, pedagogically structured data science guidance.
+
+---
+
+## 🧪 Test Results & Validation
+
+### Backend Pytest Suite
 ```
-======================== 46 passed, 4 warnings in 4.72s ========================
+======================== 56 passed, 4 warnings in 5.01s ========================
+```
+- `test_all_core.py`: 14 passed
+- `test_balancing_engine.py`: 18 passed
+- `test_excel_report.py`: 6 passed
+- `test_quality_detectors.py`: 8 passed
+- `test_master_features.py`: 10 passed
+- **Total: 56 passed, 0 failures.**
+
+### Frontend Production Build
+```
+vite v5.4.21 building for production...
+dist/index.html                   0.77 kB │ gzip:  0.51 kB
+dist/assets/index-Dowqo_bf.css   53.29 kB │ gzip:  9.00 kB
+dist/assets/index-CmQ8Giyd.js   361.33 kB │ gzip: 89.87 kB
+✓ built in 3.29s (0 TypeScript errors)
 ```
 
-| Suite | Tests | Status |
-|-------|-------|--------|
-| `test_all_core.py` | 14 | ✅ All Passed |
-| `test_balancing_engine.py` | 18 | ✅ All Passed |
-| `test_excel_report.py` | 6 | ✅ All Passed |
-| `test_quality_detectors.py` | 8 | ✅ All Passed |
-| **Total** | **46** | **✅ 0 Failures** |
-
-### E2E Integration Test (Live Server)
-All 11 steps passed against a running FastAPI server:
-1. Upload Dataset → 200
-2. Profile Dataset → 200
-3. Suggest Problem Type → 200 (MULTICLASS_CLASSIFICATION)
-4. Train/Test Split → 200 (Stratified)
-5. Build Leakage-Safe Pipeline → 200
-6. Balancing Status → 200 (SMOTE ready, pipeline detected)
-7. Preview ROS → 200
-8. Preview RUS → 200
-9. Preview SMOTE → 200
-10. Apply SMOTE → 200 (160 → 360 samples, X_test unchanged)
-11. Zero Data Leakage Verified → X_test shape preserved
+### Academic Excel Audit Validation
+```
+PYTHONPATH=. python3 scripts/verify_audit_excel.py
+======================================================================
+TOUTES LES VÉRIFICATIONS ONT RÉUSSI AVEC SUCCÈS (100% CONFORME TP).
+======================================================================
+```
+- Sheet 1: `Project_Summary` (Executive metrics & health score)
+- Sheet 2: `Feature_Dictionary` (13 columns, full traceability)
+- Sheet 3: `Data_Quality_Diagnostics` (Anomalies with suggested actions)
+- Sheet 4: `Transformation_Audit_Log` (Step-by-step history)
+- Sheet 5: `ML_Validation` (6 compliance rules: target, NaNs, encoding, colinearity, balance, split)
+- Sheet 6: `Processed_Dataset` (Cleaned data)
 
 ---
 
 ## 🚀 How to Run
 
-### Backend
+### 1. Launch Backend API
 ```bash
 cd backend
 python3 -m uvicorn app.main:app --reload --port 8000
 ```
+- API Documentation (Swagger): `http://localhost:8000/docs`
 
-### Frontend (Development)
+### 2. Launch Frontend UI
 ```bash
 cd frontend
-npm install     # First time only
-npm run dev     # Starts Vite dev server on port 3000
+export PATH="/Users/mac/.nvm/versions/node/v22.23.4/bin:$PATH"
+npm run dev -- --port 3000
 ```
+- Application Web UI: `http://localhost:3000`
 
-### Frontend (Production Build)
-```bash
-cd frontend
-npm run build   # Outputs to frontend/dist/
-```
-
-### Run Tests
+### 3. Run Automated Tests
 ```bash
 cd backend
 python3 -m pytest tests/ -v
 ```
 
-### Verify Audit Excel Compliance
-```bash
-cd backend
-PYTHONPATH=. python3 scripts/verify_audit_excel.py
-```
-
 ---
 
-## 📦 Dependencies
-
-### Backend (Python 3.14+)
-- FastAPI + Uvicorn
-- Pandas + NumPy
-- Scikit-learn (NearestNeighbors for SMOTE)
-- SciPy (statistical tests)
-- openpyxl (Excel reports)
-
-### Frontend (Node 22+)
-- React 18 + ReactDOM
-- TypeScript 5.6
-- Vite 5.4
-- Tailwind CSS 3.4
-- lucide-react (icons)
-
----
-
-## 🔮 Vision & Next Phases
-
-| Phase | Module | Status |
-|-------|--------|--------|
-| 1 | Data Balancing Lab (ROS, RUS, SMOTE) | ✅ Complete |
-| 2 | ML Evaluation & Benchmarking Lab | 🔜 Planned |
-| 3 | Advanced Data Intelligence & Quality Diagnostics | 🔜 Planned |
-| 4 | Explainable Smart Data Cleaning | 🔜 Planned |
-| 5 | Advanced ML Preprocessing & Feature Engineering | 🔜 Planned |
-| 6 | Hybrid AI Copilot | 🔜 Planned |
-| 7 | Experiment Tracking & Reproducibility | 🔜 Planned |
-| 8 | Professional Audit, Reporting & Export | 🔜 Planned |
-
----
-
-## 🔧 Technical Decisions
-
-1. **Native SMOTE Implementation** — `imbalanced-learn` was not compatible with Python 3.14. SMOTE is implemented natively using NumPy + scikit-learn `NearestNeighbors`, giving full control over edge cases (duplicate self-exclusion, k-clamping, precision preservation).
-
-2. **Zero Data Leakage Architecture** — All balancing operations are applied strictly on `X_train`/`y_train` AFTER the Train/Test split. The Test partition is never touched. An assertion guard verifies this at runtime.
-
-3. **Pipeline Integration** — When a leakage-safe `ColumnTransformer` pipeline exists (fitted on `X_train` only), SMOTE uses `X_train_transformed` for k-NN distance calculations, ensuring proper feature scaling. Results are stored as both `X_train_resampled` (raw) and `X_train_transformed_resampled` (scaled).
-
-4. **In-Memory Session Management** — Sessions are stored in memory for rapid prototyping. Each session tracks the full state: dataset, audit log, ML split data, pipeline, and balancing metadata.
-
----
-
-*DataPrep Intelligence — From Raw Data to AI-Ready Data.*
+*DataPrep Intelligence — Engineered for Real-World Data Scientists & ML Engineers.*

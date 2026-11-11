@@ -36,9 +36,20 @@ class HandleOutliersRequest(BaseModel):
     custom_lower: Optional[float] = None
     custom_upper: Optional[float] = None
 
+class TextCleanRequest(BaseModel):
+    columns: List[str]
+    strip_whitespace: bool = True
+    lowercase: bool = False
+    remove_accents: bool = False
+    replace_empty_with_na: bool = True
+
 class ScaleFeaturesRequest(BaseModel):
     columns: List[str]
-    method: str = "STANDARD"  # 'STANDARD', 'MINMAX', 'ROBUST'
+    method: str = "STANDARD"  # 'STANDARD', 'MINMAX', 'ROBUST', 'MAXABS', 'NORMALIZER', 'QUANTILE_UNIFORM', 'QUANTILE_NORMAL'
+
+class PowerTransformRequest(BaseModel):
+    columns: List[str]
+    method: str = "YEO_JOHNSON"  # 'YEO_JOHNSON', 'BOX_COX', 'SQRT'
 
 class Log1pTransformRequest(BaseModel):
     columns: List[str]
@@ -51,6 +62,21 @@ class OneHotEncodeRequest(BaseModel):
 class OrdinalEncodeRequest(BaseModel):
     column: str
     categories_order: Optional[List[str]] = None
+
+class FrequencyEncodeRequest(BaseModel):
+    columns: List[str]
+
+class MathFeatureRequest(BaseModel):
+    col_a: str
+    col_b: str
+    operation: str = "RATIO"  # 'RATIO', 'PRODUCT', 'SUM', 'DIFFERENCE', 'LOG_RATIO'
+    custom_name: Optional[str] = None
+
+class BinFeatureRequest(BaseModel):
+    column: str
+    n_bins: int = Field(default=5, ge=2, le=50)
+    strategy: str = "QUANTILE"  # 'QUANTILE', 'EQUAL_WIDTH'
+    custom_name: Optional[str] = None
 
 class ExtractDatetimeRequest(BaseModel):
     column: str

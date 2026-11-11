@@ -14,9 +14,12 @@ from app.api.routes_ml_prep import router as ml_prep_router
 from app.api.routes_history import router as history_router
 from app.api.routes_export import router as export_router
 from app.api.routes_balancing import router as balancing_router
+from app.api.routes_learning_paradigm import router as paradigm_router
+from app.api.routes_feature_selection import router as feature_selection_router
+from app.api.routes_intelligence import router as intelligence_router
 
 app = FastAPI(
-    title="DataPrep Studio API",
+    title="DataPrep Intelligence API",
     description="Professional Full-Stack Data Profiling, Cleaning, Transformation and ML Preparation Platform",
     version="2.0.0",
 )
@@ -41,11 +44,14 @@ app.include_router(ml_prep_router, prefix=API_PREFIX)
 app.include_router(history_router, prefix=API_PREFIX)
 app.include_router(export_router, prefix=API_PREFIX)
 app.include_router(balancing_router, prefix=API_PREFIX)
+app.include_router(paradigm_router, prefix=API_PREFIX)
+app.include_router(feature_selection_router, prefix=API_PREFIX)
+app.include_router(intelligence_router, prefix=API_PREFIX)
 
 @app.get("/api/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "ok", "app": "DataPrep Studio", "version": "2.0.0"}
+    return {"status": "ok", "app": "DataPrep Intelligence", "version": "2.0.0"}
 
 # Check if frontend production dist directory exists to serve static files
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

@@ -4,9 +4,13 @@ from app.core.session_manager import session_manager
 from app.core.transformation_engine import TransformationEngine
 from app.schemas.requests import (
     ScaleFeaturesRequest,
+    PowerTransformRequest,
     Log1pTransformRequest,
     OneHotEncodeRequest,
     OrdinalEncodeRequest,
+    FrequencyEncodeRequest,
+    MathFeatureRequest,
+    BinFeatureRequest,
     ExtractDatetimeRequest,
 )
 
@@ -142,3 +146,110 @@ async def extract_datetime(session_id: str, payload: ExtractDatetimeRequest):
         description=desc
     )
     return {"message": "Datetime features extracted.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/power-transform")
+async def power_transform(session_id: str, payload: PowerTransformRequest):
+    """Applies power transformation (Yeo-Johnson, Box-Cox, SQRT)."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = TransformationEngine.power_transform(
+            session.df_current,
+            columns=payload.columns,
+            method=payload.method
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Transformation de puissance ({payload.method}) sur : {', '.join(info['columns'])}."
+    session.commit_transformation(
+        new_df=new_df,
+        operation=f"POWER_{payload.method}",
+        columns=info["columns"],
+        parameters={"method": payload.method},
+        description=desc
+    )
+    return {"message": "Power transform applied.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/frequency-encode")
+async def frequency_encode(session_id: str, payload: FrequencyEncodeRequest):
+    """Applies frequency encoding to categorical columns."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = TransformationEngine.frequency_encode(
+            session.df_current,
+            columns=payload.columns
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Frequency encoding sur {', '.join(info['source_columns'])}."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="FREQUENCY_ENCODE",
+        columns=info["source_columns"],
+        parameters={},
+        description=desc
+    )
+    return {"message": "Frequency encoding applied.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/math-feature")
+async def create_math_feature(session_id: str, payload: MathFeatureRequest):
+    """Creates a new mathematical interaction or ratio feature."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = TransformationEngine.create_math_feature(
+            session.df_current,
+            col_a=payload.col_a,
+            col_b=payload.col_b,
+            operation=payload.operation,
+            custom_name=payload.custom_name
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Création de la feature '{info['created_column']}' ({payload.operation} entre '{payload.col_a}' et '{payload.col_b}')."
+    session.commit_transformation(
+        new_df=new_df,
+        operation=info["operation"],
+        columns=[payload.col_a, payload.col_b],
+        parameters=payload.model_dump(),
+        description=desc
+    )
+    return {"message": "Math feature created.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/bin-feature")
+async def bin_feature(session_id: str, payload: BinFeatureRequest):
+    """Discretizes a numerical feature into categorical/ordinal bins."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = TransformationEngine.bin_feature(
+            session.df_current,
+            column=payload.column,
+            n_bins=payload.n_bins,
+            strategy=payload.strategy,
+            custom_name=payload.custom_name
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Discrétisation (binning {payload.strategy}, {payload.n_bins} classes) sur '{payload.column}' -> '{info['created_column']}'."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="BIN_FEATURE",
+        columns=[payload.column],
+        parameters=payload.model_dump(),
+        description=desc
+    )
+    return {"message": "Feature binned.", "details": info, "shape": list(new_df.shape)}
