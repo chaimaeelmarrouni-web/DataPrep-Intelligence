@@ -11,11 +11,12 @@
 |---|---|
 | **Product Name** | DataPrep Intelligence |
 | **Release Version** | 3.0.0 (Master Transformation Complete) |
-| **Theme / Design** | Obsidian Midnight Cyber-HUD (CSS 3D Transforms, Radial SVG Gauges, Glassmorphism) |
+| **Theme / Design** | Unified Obsidian Midnight Cyber-HUD (100% components unified) |
 | **Frontend Stack** | React 18 + TypeScript 5.6 + Vite 5.4 + Tailwind CSS 3.4 + Lucide Icons |
 | **Backend Stack** | Python 3.14 + FastAPI + Uvicorn + Pandas + NumPy + Scikit-Learn + SciPy + OpenPyXL |
-| **Test Coverage** | 67 Passed Unit & Integration Tests (0 Failures) |
+| **Test Coverage** | 68 Passed Unit & Integration Tests (0 Failures) |
 | **Governance Compliance** | 100% Conforme TP Académique & Traçabilité Excel 6-Feuilles |
+| **Benchmark Dataset** | Dataset_Fraude_Bancaire_complete.csv (500 rows × 14 cols, 1-click load) |
 | **Last Updated** | 2026-11-11 |
 
 ---

@@ -8,6 +8,7 @@ from app.schemas.requests import (
     DropRowsNaRequest,
     ImputeColumnRequest,
     KNNImputeRequest,
+    IterativeImputeRequest,
     HandleOutliersRequest,
     TextCleanRequest,
 )
@@ -122,6 +123,33 @@ async def impute_knn(session_id: str, payload: KNNImputeRequest):
         description=desc
     )
     return {"message": "KNN Imputation applied.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/impute-iterative")
+async def impute_iterative(session_id: str, payload: IterativeImputeRequest):
+    """Performs multivariate iterative imputation (MICE) on numerical features."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = CleaningEngine.impute_iterative(
+            session.df_current,
+            columns=payload.columns,
+            max_iter=payload.max_iter,
+            random_state=payload.random_state
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Imputation Itérative MICE ({payload.max_iter} itérations) sur les variables {', '.join(info['columns'])}."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="ITERATIVE_IMPUTE",
+        columns=info["columns"],
+        parameters={"max_iter": payload.max_iter, "random_state": payload.random_state},
+        description=desc
+    )
+    return {"message": "Iterative MICE Imputation applied.", "details": info, "shape": list(new_df.shape)}
 
 @router.post("/{session_id}/outliers")
 async def handle_outliers(session_id: str, payload: HandleOutliersRequest):

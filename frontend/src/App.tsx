@@ -226,6 +226,29 @@ export default function App() {
     }
   };
 
+  const handleLoadSampleFraud = async () => {
+    setLoading(true);
+    try {
+      const res = await api.loadSampleBankingFraud();
+      setSessionId(res.session_id);
+      setFilename(res.filename);
+      setShape(res.shape);
+      setColumns(res.columns);
+      setDtypes(res.dtypes);
+      if (res.columns.length > 0) {
+        setSelectedFeature(res.columns[0]);
+        setTargetColumn(res.columns.includes("is_fraud") ? "is_fraud" : res.columns[res.columns.length - 1]);
+      }
+      await refreshAll(res.session_id);
+      setActiveTab("overview");
+      showNotification("success", `Dataset de référence '${res.filename}' chargé avec succès !`);
+    } catch (err: any) {
+      showNotification("error", `Erreur : ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Undo / Redo / Reset Handlers
   const handleUndo = async () => {
     if (!sessionId) return;
@@ -319,6 +342,17 @@ export default function App() {
       await api.imputeKnn(sessionId, knnCols, knnNeighbors);
       await refreshAll(sessionId);
       showNotification("success", `KNN Imputation (k=${knnNeighbors}) appliquée avec succès.`);
+    } catch (err: any) {
+      showNotification("error", err.message);
+    }
+  };
+
+  const handleIterativeImpute = async () => {
+    if (!sessionId || knnCols.length === 0) return;
+    try {
+      await api.imputeIterative(sessionId, knnCols, 10, 42);
+      await refreshAll(sessionId);
+      showNotification("success", `Imputation Itérative MICE appliquée avec succès sur ${knnCols.length} variables.`);
     } catch (err: any) {
       showNotification("error", err.message);
     }
@@ -523,7 +557,7 @@ export default function App() {
                           isActive
                             ? "bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 text-cyan-300 font-semibold border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.15)]"
                             : item.disabled
-                            ? "cursor-not-allowed text-slate-600 opacity-50"
+                            ? "cursor-not-allowed text-slate-400 opacity-50"
                             : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
                         }`}
                       >
@@ -579,7 +613,7 @@ export default function App() {
             <div className="space-y-8 py-4">
               <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-indigo-950/30 to-slate-950 p-10 shadow-2xl backdrop-blur-2xl">
                 <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-indigo-950/300/10 blur-3xl pointer-events-none" />
 
                 <div className="relative z-10 max-w-3xl space-y-6">
                   <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-950/40 px-3.5 py-1 text-xs font-semibold text-cyan-300">
@@ -835,19 +869,19 @@ export default function App() {
           {/* TAB 1: UPLOAD */}
           {activeTab === "upload" && (
             <div className="space-y-6">
-              <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 mb-4 shadow-sm">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 shadow-sm text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white mb-4 shadow-lg shadow-cyan-500/20">
                   <Upload className="h-7 w-7" />
                 </div>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-xl font-bold text-white">
                   Importez votre Dataset Tabulaire
                 </h2>
                 <p className="mt-1 text-sm text-slate-500 max-w-lg mx-auto">
                   Prend en charge les formats <strong>CSV</strong> (détection séparateur & encodage), <strong>Excel (.xlsx, .xls)</strong> et <strong>JSON / JSONL</strong>.
                 </p>
 
-                <div className="mt-6 flex justify-center">
-                  <label className="relative cursor-pointer rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-blue-500/25 hover:bg-blue-700 transition">
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+                  <label className="relative cursor-pointer rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 hover:brightness-110 transition">
                     <span>Sélectionner un fichier</span>
                     <input
                       type="file"
@@ -857,22 +891,31 @@ export default function App() {
                       disabled={loading}
                     />
                   </label>
+
+                  <button
+                    onClick={handleLoadSampleFraud}
+                    disabled={loading}
+                    className="flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-950/40 px-5 py-3 text-sm font-semibold text-indigo-300 hover:bg-indigo-900/50 hover:border-indigo-400 transition shadow-md"
+                  >
+                    <Sparkles className="h-4 w-4 text-indigo-400" />
+                    <span>Charger le Dataset de Référence (Fraude Bancaire 500 × 14)</span>
+                  </button>
                 </div>
-                {loading && <p className="mt-3 text-xs text-blue-600 font-medium">Analyse et chargement du fichier en cours...</p>}
+                {loading && <p className="mt-3 text-xs text-cyan-400 font-medium">Analyse et chargement du fichier en cours...</p>}
               </div>
 
               {/* Data Preview Table */}
               {sessionId && previewRows.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-slate-800">
+                    <h3 className="text-sm font-semibold text-slate-200">
                       Aperçu des Données Brutes ({shape?.[0]} lignes × {shape?.[1]} colonnes)
                     </h3>
                     <span className="text-xs text-slate-400">15 premières lignes</span>
                   </div>
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <div className="overflow-x-auto rounded-lg border border-slate-800">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <thead className="bg-slate-800/60 border-b border-slate-800 text-slate-400">
                         <tr>
                           {columns.map((col) => (
                             <th key={col} className="px-3 py-2.5 font-semibold whitespace-nowrap">
@@ -882,11 +925,11 @@ export default function App() {
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                      <tbody className="divide-y divide-slate-800/60 font-mono text-[11px]">
                         {previewRows.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50/80">
+                          <tr key={idx} className="hover:bg-slate-800/40">
                             {columns.map((col) => (
-                              <td key={col} className="px-3 py-2 whitespace-nowrap text-slate-700">
+                              <td key={col} className="px-3 py-2 whitespace-nowrap text-slate-300">
                                 {row[col] !== "" && row[col] !== null ? String(row[col]) : <span className="text-rose-400 italic font-sans text-[10px]">NaN</span>}
                               </td>
                             ))}
@@ -906,7 +949,7 @@ export default function App() {
               {/* Health Score & Key Metrics */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {/* Health Score Card */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex items-center gap-4">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm flex items-center gap-4">
                   <div
                     className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl font-bold text-xl text-white shadow-md ${
                       summary.health.score >= 75
@@ -920,45 +963,45 @@ export default function App() {
                   </div>
                   <div>
                     <span className="text-xs font-medium text-slate-500">Score de Santé</span>
-                    <h3 className="text-2xl font-bold text-slate-900">{summary.health.score}/100</h3>
+                    <h3 className="text-2xl font-bold text-white">{summary.health.score}/100</h3>
                     <span className="text-[11px] text-slate-400">Qualité Globale</span>
                   </div>
                 </div>
 
                 {/* Rows & Columns */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
                   <span className="text-xs font-medium text-slate-500">Volumétrie</span>
-                  <h3 className="text-2xl font-bold text-slate-900">{summary.rows}</h3>
+                  <h3 className="text-2xl font-bold text-white">{summary.rows}</h3>
                   <span className="text-xs text-slate-500">{summary.columns} colonnes ({summary.memory_kb} KB)</span>
                 </div>
 
                 {/* Missing Rate */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
                   <span className="text-xs font-medium text-slate-500">Complétude Globale</span>
-                  <h3 className="text-2xl font-bold text-blue-600">{summary.global_completeness_pct}%</h3>
+                  <h3 className="text-2xl font-bold text-cyan-400">{summary.global_completeness_pct}%</h3>
                   <span className="text-xs text-slate-500">{summary.total_missing_cells} cellules manquantes</span>
                 </div>
 
                 {/* Duplicate Rows */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
                   <span className="text-xs font-medium text-slate-500">Lignes Dupliquées</span>
-                  <h3 className="text-2xl font-bold text-slate-900">{summary.duplicate_rows}</h3>
+                  <h3 className="text-2xl font-bold text-white">{summary.duplicate_rows}</h3>
                   <span className="text-xs text-slate-500">{summary.health.duplicates_pct}% du total</span>
                 </div>
               </div>
 
               {/* Semantic Types Breakdown */}
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                <h3 className="text-sm font-semibold text-slate-800">
+              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                <h3 className="text-sm font-semibold text-slate-200">
                   Répartition Sémantique des Variables
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                   {Object.entries(summary.type_breakdown).map(([typeKey, count]) => (
-                    <div key={typeKey} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
+                    <div key={typeKey} className="rounded-lg border border-slate-800/60 bg-slate-800/50 p-3 text-center">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                         {typeKey.replace(/_/g, " ")}
                       </span>
-                      <span className="text-lg font-bold text-blue-600">{count}</span>
+                      <span className="text-lg font-bold text-cyan-400">{count}</span>
                     </div>
                   ))}
                 </div>
@@ -1021,7 +1064,7 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-white">
                     Détection Avancée des Problèmes de Qualité
                   </h3>
                   <p className="text-xs text-slate-500">
@@ -1031,7 +1074,7 @@ export default function App() {
               </div>
 
               {qualityIssues.length === 0 ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-8 text-center text-emerald-800 font-medium">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/30/50 p-8 text-center text-emerald-300 font-medium">
                   🎉 Aucune anomalie critique détectée ! Vos données sont en excellent état.
                 </div>
               ) : (
@@ -1039,12 +1082,12 @@ export default function App() {
                   {qualityIssues.map((issue) => (
                     <div
                       key={issue.id}
-                      className={`rounded-xl border p-4 shadow-sm flex items-start justify-between gap-4 transition bg-white ${
+                      className={`rounded-xl border p-4 shadow-sm flex items-start justify-between gap-4 transition bg-slate-900/60 ${
                         issue.severity === "CRITICAL"
-                          ? "border-rose-200 bg-rose-50/20"
+                          ? "border-rose-500/30 bg-rose-950/30/20"
                           : issue.severity === "WARNING"
-                          ? "border-amber-200 bg-amber-50/20"
-                          : "border-blue-200 bg-blue-50/20"
+                          ? "border-amber-500/30 bg-amber-950/30/20"
+                          : "border-blue-500/30 bg-blue-950/30/20"
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -1053,7 +1096,7 @@ export default function App() {
                             issue.severity === "CRITICAL"
                               ? "bg-rose-600 text-white"
                               : issue.severity === "WARNING"
-                              ? "bg-amber-500 text-white"
+                              ? "bg-amber-950/300 text-white"
                               : "bg-blue-600 text-white"
                           }`}
                         >
@@ -1061,14 +1104,14 @@ export default function App() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-slate-900">{issue.title}</span>
-                            <span className="rounded px-1.5 py-0.5 text-[10px] font-bold font-mono uppercase bg-slate-100 text-slate-600">
+                            <span className="font-bold text-sm text-white">{issue.title}</span>
+                            <span className="rounded px-1.5 py-0.5 text-[10px] font-bold font-mono uppercase bg-slate-800 text-slate-400">
                               {issue.category}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-600 mt-1">{issue.description}</p>
+                          <p className="text-xs text-slate-400 mt-1">{issue.description}</p>
                           <div className="mt-2 text-[11px] text-slate-500">
-                            Action suggérée : <strong className="text-blue-700">{issue.suggested_action}</strong>
+                            Action suggérée : <strong className="text-blue-400">{issue.suggested_action}</strong>
                           </div>
                         </div>
                       </div>
@@ -1083,7 +1126,7 @@ export default function App() {
           {activeTab === "recommendations" && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-white">
                   Moteur de Recommandations Statistiques Explicables
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -1097,11 +1140,11 @@ export default function App() {
                   if (!rec) return null;
 
                   return (
-                    <div key={col} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div key={col} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between border-b border-slate-800/60 pb-3">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 text-sm">{col}</span>
-                          <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                          <span className="font-bold text-white text-sm">{col}</span>
+                          <span className="rounded bg-blue-950/30 px-2 py-0.5 text-[11px] font-semibold text-blue-400">
                             {rec.semantic_type}
                           </span>
                         </div>
@@ -1112,12 +1155,12 @@ export default function App() {
 
                       {/* Missing Imputation Recommendation */}
                       {rec.cleaning_recommendation && (
-                        <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 space-y-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                        <div className="rounded-lg border border-slate-800/60 bg-slate-800/50 p-3 space-y-2">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
                             <Sparkles className="h-4 w-4 text-amber-500" />
                             <span>Imputation Recommandée : {rec.cleaning_recommendation.title}</span>
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">
+                          <p className="text-xs text-slate-400 leading-relaxed">
                             {rec.cleaning_recommendation.rationale}
                           </p>
                         </div>
@@ -1125,12 +1168,12 @@ export default function App() {
 
                       {/* Outlier Recommendation */}
                       {rec.outlier_recommendation && (
-                        <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 space-y-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                        <div className="rounded-lg border border-slate-800/60 bg-slate-800/50 p-3 space-y-2">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
                             <Sliders className="h-4 w-4 text-blue-500" />
                             <span>Traitement Outliers : {rec.outlier_recommendation.title}</span>
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">
+                          <p className="text-xs text-slate-400 leading-relaxed">
                             {rec.outlier_recommendation.rationale}
                           </p>
                         </div>
@@ -1138,12 +1181,12 @@ export default function App() {
 
                       {/* Scaling / Encoding Recommendation */}
                       {rec.transformation_recommendation && (
-                        <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 space-y-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                        <div className="rounded-lg border border-slate-800/60 bg-slate-800/50 p-3 space-y-2">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
                             <BrainCircuit className="h-4 w-4 text-indigo-500" />
                             <span>Transformation / Encodage : {rec.transformation_recommendation.title}</span>
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">
+                          <p className="text-xs text-slate-400 leading-relaxed">
                             {rec.transformation_recommendation.rationale}
                           </p>
                         </div>
@@ -1159,7 +1202,7 @@ export default function App() {
           {activeTab === "cleaning" && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Module Interactif de Nettoyage</h3>
+                <h3 className="text-base font-bold text-white">Module Interactif de Nettoyage</h3>
                 <p className="text-xs text-slate-500">
                   Appliquez les opérations atomiques de nettoyage avec historique et annulation possible.
                 </p>
@@ -1167,10 +1210,10 @@ export default function App() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* 1. Remove Duplicates */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
                   <div className="flex items-center gap-2">
                     <Trash2 className="h-4 w-4 text-rose-500" />
-                    <h4 className="font-semibold text-sm text-slate-800">1. Suppression des Doublons</h4>
+                    <h4 className="font-semibold text-sm text-slate-200">1. Suppression des Doublons</h4>
                   </div>
                   <p className="text-xs text-slate-500">
                     Détecte et supprime les lignes strictement identiques dans le dataset.
@@ -1184,14 +1227,14 @@ export default function App() {
                 </div>
 
                 {/* 2. Drop Columns */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
                   <div className="flex items-center gap-2">
                     <Filter className="h-4 w-4 text-amber-500" />
-                    <h4 className="font-semibold text-sm text-slate-800">2. Suppression de Colonnes</h4>
+                    <h4 className="font-semibold text-sm text-slate-200">2. Suppression de Colonnes</h4>
                   </div>
-                  <div className="max-h-32 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-2 bg-slate-50/50">
+                  <div className="max-h-32 overflow-y-auto space-y-1 border border-slate-800/60 rounded-lg p-2 bg-slate-800/40">
                     {columns.map((c) => (
-                      <label key={c} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <label key={c} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={selectedColsToDrop.includes(c)}
@@ -1199,7 +1242,7 @@ export default function App() {
                             if (e.target.checked) setSelectedColsToDrop([...selectedColsToDrop, c]);
                             else setSelectedColsToDrop(selectedColsToDrop.filter((x) => x !== c));
                           }}
-                          className="rounded text-blue-600"
+                          className="rounded text-cyan-400"
                         />
                         <span className="truncate">{c}</span>
                       </label>
@@ -1215,16 +1258,16 @@ export default function App() {
                 </div>
 
                 {/* 3. Univariate Imputation */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-blue-500" />
-                    <h4 className="font-semibold text-sm text-slate-800">3. Imputation Univariée</h4>
+                    <h4 className="font-semibold text-sm text-slate-200">3. Imputation Univariée</h4>
                   </div>
                   <div className="space-y-2">
                     <select
                       value={imputeTargetCol}
                       onChange={(e) => setImputeTargetCol(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300"
                     >
                       <option value="">Sélectionner une colonne...</option>
                       {columns.map((c) => (
@@ -1235,13 +1278,15 @@ export default function App() {
                     <select
                       value={imputeStrategy}
                       onChange={(e) => setImputeStrategy(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 font-medium"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 font-medium"
                     >
                       <option value="MEAN">Moyenne (Mean)</option>
                       <option value="MEDIAN">Médiane (Robuste aux outliers)</option>
                       <option value="MODE">Mode (Plus fréquent)</option>
                       <option value="CONSTANT">Valeur fixe personnalisée</option>
                       <option value="EXPLICIT_CATEGORY">Catégorie explicite ('Inconnu')</option>
+                      <option value="FORWARD_FILL">Propagation avant (Forward Fill - ffill)</option>
+                      <option value="BACKWARD_FILL">Propagation arrière (Backward Fill - bfill)</option>
                     </select>
 
                     {imputeStrategy === "CONSTANT" && (
@@ -1250,33 +1295,33 @@ export default function App() {
                         placeholder="Valeur constante (ex: 0 ou -999)"
                         value={imputeCustomVal}
                         onChange={(e) => setImputeCustomVal(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700"
+                        className="w-full rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
                       />
                     )}
 
                     <button
                       onClick={handleImpute}
                       disabled={!imputeTargetCol}
-                      className="w-full rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition disabled:opacity-40"
+                      className="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-40"
                     >
                       Appliquer l'imputation
                     </button>
                   </div>
                 </div>
 
-                {/* 4. Multivariate KNN Imputation */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                {/* 4. Multivariate KNN & MICE Imputation */}
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
                   <div className="flex items-center gap-2">
-                    <BrainCircuit className="h-4 w-4 text-indigo-500" />
-                    <h4 className="font-semibold text-sm text-slate-800">4. Imputation Avancée KNN</h4>
+                    <BrainCircuit className="h-4 w-4 text-indigo-400" />
+                    <h4 className="font-semibold text-sm text-slate-200">4. Imputation Multivariée (KNN & MICE)</h4>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Estime les valeurs manquantes en trouvant les k voisins les plus proches dans l'espace des features.
+                  <p className="text-xs text-slate-400">
+                    Estime les valeurs manquantes via scikit-learn : k plus proches voisins ou régression itérative (MICE Chained Equations).
                   </p>
                   <div className="space-y-2">
-                    <div className="max-h-24 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-2 bg-slate-50/50">
+                    <div className="max-h-24 overflow-y-auto space-y-1 border border-slate-800/60 rounded-lg p-2 bg-slate-800/40">
                       {columns.filter((c) => colProfiles[c]?.numerical_stats).map((c) => (
-                        <label key={c} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <label key={c} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={knnCols.includes(c)}
@@ -1284,44 +1329,53 @@ export default function App() {
                               if (e.target.checked) setKnnCols([...knnCols, c]);
                               else setKnnCols(knnCols.filter((x) => x !== c));
                             }}
-                            className="rounded text-indigo-600"
+                            className="rounded text-indigo-500"
                           />
                           <span className="truncate">{c}</span>
                         </label>
                       ))}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500">Nombre de voisins (k) :</span>
+                      <span className="text-xs text-slate-400">Nombre de voisins (k) :</span>
                       <input
                         type="number"
                         min="1"
                         max="20"
                         value={knnNeighbors}
                         onChange={(e) => setKnnNeighbors(parseInt(e.target.value) || 5)}
-                        className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-center font-bold"
+                        className="w-16 rounded-md border border-slate-700 bg-slate-800/60 px-2 py-1 text-xs text-center font-bold text-white"
                       />
                     </div>
-                    <button
-                      onClick={handleKNNImpute}
-                      disabled={knnCols.length === 0}
-                      className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition disabled:opacity-40"
-                    >
-                      Exécuter KNN Imputer ({knnCols.length} colonnes)
-                    </button>
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        onClick={handleKNNImpute}
+                        disabled={knnCols.length === 0}
+                        className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition disabled:opacity-40"
+                      >
+                        Exécuter KNN ({knnCols.length})
+                      </button>
+                      <button
+                        onClick={handleIterativeImpute}
+                        disabled={knnCols.length === 0}
+                        className="rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-40"
+                      >
+                        MICE Itératif ({knnCols.length})
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 {/* 5. Outlier Treatment */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3 md:col-span-2">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3 md:col-span-2">
                   <div className="flex items-center gap-2">
                     <Sliders className="h-4 w-4 text-blue-500" />
-                    <h4 className="font-semibold text-sm text-slate-800">5. Traitement des Valeurs Aberrantes (Outliers)</h4>
+                    <h4 className="font-semibold text-sm text-slate-200">5. Traitement des Valeurs Aberrantes (Outliers)</h4>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <select
                       value={outlierCol}
                       onChange={(e) => setOutlierCol(e.target.value)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                      className="rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300"
                     >
                       <option value="">Sélectionner une variable numérique...</option>
                       {columns.filter((c) => colProfiles[c]?.numerical_stats).map((c) => (
@@ -1332,7 +1386,7 @@ export default function App() {
                     <select
                       value={outlierMethod}
                       onChange={(e) => setOutlierMethod(e.target.value)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                      className="rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300"
                     >
                       <option value="IQR">Méthode IQR 1.5x (Interquartile)</option>
                       <option value="Z_SCORE">Méthode Z-Score (|z| &gt; 3.0)</option>
@@ -1341,7 +1395,7 @@ export default function App() {
                     <select
                       value={outlierAction}
                       onChange={(e) => setOutlierAction(e.target.value)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 font-semibold"
+                      className="rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 font-semibold"
                     >
                       <option value="WINSORIZE">Winsoriser (Écrêter aux bornes sans perte de ligne)</option>
                       <option value="FILTER">Filtrer (Supprimer les lignes contenant des outliers)</option>
@@ -1352,7 +1406,7 @@ export default function App() {
                   <button
                     onClick={handleOutliersAction}
                     disabled={!outlierCol}
-                    className="w-full rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition disabled:opacity-40"
+                    className="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-40"
                   >
                     Appliquer le traitement des outliers sur '{outlierCol || "..."}'
                   </button>
@@ -1365,7 +1419,7 @@ export default function App() {
           {activeTab === "transform" && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Transformations & Feature Engineering</h3>
+                <h3 className="text-base font-bold text-white">Transformations & Feature Engineering</h3>
                 <p className="text-xs text-slate-500">
                   Normalisation, encodage et extraction temporelle pour rendre le dataset prêt pour les algorithmes ML.
                 </p>
@@ -1373,11 +1427,11 @@ export default function App() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* 1. Scalers */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">1. Normalisation / Mise à l'échelle</h4>
-                  <div className="max-h-28 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-2 bg-slate-50/50">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">1. Normalisation / Mise à l'échelle</h4>
+                  <div className="max-h-28 overflow-y-auto space-y-1 border border-slate-800/60 rounded-lg p-2 bg-slate-800/40">
                     {columns.filter((c) => colProfiles[c]?.numerical_stats).map((c) => (
-                      <label key={c} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <label key={c} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={scaleCols.includes(c)}
@@ -1385,7 +1439,7 @@ export default function App() {
                             if (e.target.checked) setScaleCols([...scaleCols, c]);
                             else setScaleCols(scaleCols.filter((x) => x !== c));
                           }}
-                          className="rounded text-blue-600"
+                          className="rounded text-cyan-400"
                         />
                         <span className="truncate">{c}</span>
                       </label>
@@ -1394,7 +1448,7 @@ export default function App() {
                   <select
                     value={scaleMethod}
                     onChange={(e) => setScaleMethod(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 font-medium"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 font-medium"
                   >
                     <option value="STANDARD">StandardScaler (Moyenne 0, Écart-Type 1)</option>
                     <option value="MINMAX">MinMaxScaler (Intervalle [0, 1])</option>
@@ -1403,21 +1457,21 @@ export default function App() {
                   <button
                     onClick={handleScale}
                     disabled={scaleCols.length === 0}
-                    className="w-full rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition disabled:opacity-40"
+                    className="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-40"
                   >
                     Appliquer le scaler ({scaleCols.length} colonnes)
                   </button>
                 </div>
 
                 {/* 2. log1p Transform */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">2. Transformation log(1 + x)</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">2. Transformation log(1 + x)</h4>
                   <p className="text-xs text-slate-500">
                     Symétrise les distributions étalées vers la droite avec valeurs positives (&ge; 0).
                   </p>
-                  <div className="max-h-28 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-2 bg-slate-50/50">
+                  <div className="max-h-28 overflow-y-auto space-y-1 border border-slate-800/60 rounded-lg p-2 bg-slate-800/40">
                     {columns.filter((c) => colProfiles[c]?.numerical_stats).map((c) => (
-                      <label key={c} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <label key={c} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={log1pCols.includes(c)}
@@ -1425,7 +1479,7 @@ export default function App() {
                             if (e.target.checked) setLog1pCols([...log1pCols, c]);
                             else setLog1pCols(log1pCols.filter((x) => x !== c));
                           }}
-                          className="rounded text-blue-600"
+                          className="rounded text-cyan-400"
                         />
                         <span className="truncate">{c}</span>
                       </label>
@@ -1441,11 +1495,11 @@ export default function App() {
                 </div>
 
                 {/* 3. One-Hot Encoding */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">3. One-Hot Encoding</h4>
-                  <div className="max-h-28 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-2 bg-slate-50/50">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">3. One-Hot Encoding</h4>
+                  <div className="max-h-28 overflow-y-auto space-y-1 border border-slate-800/60 rounded-lg p-2 bg-slate-800/40">
                     {columns.filter((c) => !colProfiles[c]?.numerical_stats).map((c) => (
-                      <label key={c} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <label key={c} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={oheCols.includes(c)}
@@ -1453,33 +1507,33 @@ export default function App() {
                             if (e.target.checked) setOheCols([...oheCols, c]);
                             else setOheCols(oheCols.filter((x) => x !== c));
                           }}
-                          className="rounded text-blue-600"
+                          className="rounded text-cyan-400"
                         />
                         <span className="truncate">{c}</span>
                       </label>
                     ))}
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={oheDropFirst}
                       onChange={(e) => setOheDropFirst(e.target.checked)}
-                      className="rounded text-blue-600"
+                      className="rounded text-cyan-400"
                     />
                     <span>drop_first = True (Évite la colinéarité pour modèles linéaires)</span>
                   </label>
                   <button
                     onClick={handleOneHot}
                     disabled={oheCols.length === 0}
-                    className="w-full rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition disabled:opacity-40"
+                    className="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-40"
                   >
                     Générer les colonnes One-Hot
                   </button>
                 </div>
 
                 {/* 4. Ordinal Encoding & Datetime */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">4. Ordinal Encoding & Datetime</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">4. Ordinal Encoding & Datetime</h4>
                   <div className="space-y-3">
                     <div className="space-y-1">
                       <span className="text-[11px] font-semibold text-slate-500">Ordinal Encoding :</span>
@@ -1487,7 +1541,7 @@ export default function App() {
                         <select
                           value={ordinalCol}
                           onChange={(e) => setOrdinalCol(e.target.value)}
-                          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                          className="flex-1 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300"
                         >
                           <option value="">Sélectionner une variable...</option>
                           {columns.filter((c) => !colProfiles[c]?.numerical_stats).map((c) => (
@@ -1504,13 +1558,13 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="space-y-1 pt-2 border-t border-slate-100">
+                    <div className="space-y-1 pt-2 border-t border-slate-800/60">
                       <span className="text-[11px] font-semibold text-slate-500">Extraction Temporelle (Dates) :</span>
                       <div className="flex gap-2">
                         <select
                           value={datetimeCol}
                           onChange={(e) => setDatetimeCol(e.target.value)}
-                          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                          className="flex-1 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300"
                         >
                           <option value="">Sélectionner une colonne date...</option>
                           {columns.map((c) => (
@@ -1536,7 +1590,7 @@ export default function App() {
           {activeTab === "mlprep" && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-white">
                   Préparation Supervisée au Machine Learning (Zero Data Leakage)
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -1544,15 +1598,15 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 max-w-2xl">
+              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-sm space-y-4 max-w-2xl">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">
                     Variable Cible (Target $y$) :
                   </label>
                   <select
                     value={targetColumn}
                     onChange={(e) => setTargetColumn(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 font-semibold shadow-sm focus:border-blue-500"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-200 font-semibold shadow-sm focus:border-blue-500"
                   >
                     <option value="">Sélectionner la cible...</option>
                     {columns.map((c) => (
@@ -1563,7 +1617,7 @@ export default function App() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    <label className="text-xs font-semibold text-slate-300 block mb-1">
                       Proportion de Test (Test Size) : {Math.round(testSize * 100)}%
                     </label>
                     <input
@@ -1578,12 +1632,12 @@ export default function App() {
                   </div>
 
                   <div className="flex items-center pt-4">
-                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs font-medium text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={stratify}
                         onChange={(e) => setStratify(e.target.checked)}
-                        className="rounded text-blue-600"
+                        className="rounded text-cyan-400"
                       />
                       <span>Stratification (Préserve la proportion des classes)</span>
                     </label>
@@ -1599,12 +1653,12 @@ export default function App() {
                 </button>
 
                 {mlSplitResult && (
-                  <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2">
-                    <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm">
+                  <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-950/30/50 p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-emerald-300 font-semibold text-sm">
                       <Check className="h-4 w-4" />
                       <span>Séparation $X$ / $y$ prête !</span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 text-xs text-slate-700 font-mono">
+                    <div className="grid grid-cols-2 gap-2 text-xs text-slate-300 font-mono">
                       <div>X_train : {mlSplitResult.shapes.X_train[0]} × {mlSplitResult.shapes.X_train[1]}</div>
                       <div>X_test : {mlSplitResult.shapes.X_test[0]} × {mlSplitResult.shapes.X_test[1]}</div>
                       <div>y_train : {mlSplitResult.shapes.y_train[0]} éch.</div>
@@ -1637,40 +1691,40 @@ export default function App() {
           {activeTab === "beforeafter" && beforeAfter && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Comparateur Avant / Après</h3>
+                <h3 className="text-base font-bold text-white">Comparateur Avant / Après</h3>
                 <p className="text-xs text-slate-500">
                   Mesure exacte de l'impact des transformations sur la taille et la qualité du dataset.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-center">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm text-center">
                   <span className="text-xs font-semibold text-slate-500">Lignes</span>
                   <div className="flex items-center justify-center gap-2 mt-2">
                     <span className="text-xl font-bold text-slate-400 line-through">{beforeAfter.raw.rows}</span>
-                    <span className="text-2xl font-bold text-slate-900">&rarr; {beforeAfter.current.rows}</span>
+                    <span className="text-2xl font-bold text-white">&rarr; {beforeAfter.current.rows}</span>
                   </div>
                   <span className="text-xs text-slate-500 mt-1 block">
                     {beforeAfter.delta.rows_diff >= 0 ? `+${beforeAfter.delta.rows_diff}` : beforeAfter.delta.rows_diff} lignes
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-center">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm text-center">
                   <span className="text-xs font-semibold text-slate-500">Valeurs Manquantes</span>
                   <div className="flex items-center justify-center gap-2 mt-2">
                     <span className="text-xl font-bold text-rose-400 line-through">{beforeAfter.raw.missing_cells}</span>
                     <span className="text-2xl font-bold text-emerald-600">&rarr; {beforeAfter.current.missing_cells}</span>
                   </div>
-                  <span className="text-xs text-emerald-700 font-medium mt-1 block">
+                  <span className="text-xs text-emerald-400 font-medium mt-1 block">
                     {beforeAfter.delta.missing_diff} cellules NaN
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-center">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm text-center">
                   <span className="text-xs font-semibold text-slate-500">Colonnes</span>
                   <div className="flex items-center justify-center gap-2 mt-2">
                     <span className="text-xl font-bold text-slate-400">{beforeAfter.raw.columns}</span>
-                    <span className="text-2xl font-bold text-blue-600">&rarr; {beforeAfter.current.columns}</span>
+                    <span className="text-2xl font-bold text-cyan-400">&rarr; {beforeAfter.current.columns}</span>
                   </div>
                   <span className="text-xs text-slate-500 mt-1 block">
                     {beforeAfter.delta.columns_diff >= 0 ? `+${beforeAfter.delta.columns_diff}` : beforeAfter.delta.columns_diff} features
@@ -1685,7 +1739,7 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Journal d'Audit Chronologique</h3>
+                  <h3 className="text-base font-bold text-white">Journal d'Audit Chronologique</h3>
                   <p className="text-xs text-slate-500">
                     Traçabilité exhaustive et reproductibilité de toutes les opérations de préparation.
                   </p>
@@ -1693,13 +1747,13 @@ export default function App() {
               </div>
 
               {auditLog.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500 text-xs">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center text-slate-500 text-xs">
                   Aucune transformation appliquée pour l'instant.
                 </div>
               ) : (
-                <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 shadow-sm overflow-hidden">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <thead className="bg-slate-800/60 border-b border-slate-800 text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-semibold">#</th>
                         <th className="px-4 py-3 font-semibold">Horodatage</th>
@@ -1709,20 +1763,20 @@ export default function App() {
                         <th className="px-4 py-3 font-semibold">Dimensions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-800/60">
                       {auditLog.map((entry, idx) => (
-                        <tr key={entry.id || idx} className="hover:bg-slate-50/60 font-mono text-[11px]">
+                        <tr key={entry.id || idx} className="hover:bg-slate-800/50/60 font-mono text-[11px]">
                           <td className="px-4 py-2.5 font-bold text-slate-400 font-sans">{idx + 1}</td>
                           <td className="px-4 py-2.5 text-slate-500 font-sans">{entry.timestamp}</td>
-                          <td className="px-4 py-2.5 font-bold text-blue-700">
-                            <span className="rounded bg-blue-50 px-2 py-0.5 border border-blue-100">
+                          <td className="px-4 py-2.5 font-bold text-blue-400">
+                            <span className="rounded bg-blue-950/30 px-2 py-0.5 border border-blue-500/20">
                               {entry.operation}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-slate-800 font-sans">
+                          <td className="px-4 py-2.5 text-slate-200 font-sans">
                             {entry.columns?.length ? entry.columns.join(", ") : "Global"}
                           </td>
-                          <td className="px-4 py-2.5 text-slate-700 font-sans">{entry.description}</td>
+                          <td className="px-4 py-2.5 text-slate-300 font-sans">{entry.description}</td>
                           <td className="px-4 py-2.5 text-slate-500">
                             {entry.rows_before}×{entry.cols_before} &rarr; {entry.rows_after}×{entry.cols_after}
                           </td>
@@ -1738,9 +1792,9 @@ export default function App() {
           {/* TAB 11: VALIDATION ML-READY */}
           {activeTab === "validation" && validation && (
             <div className="space-y-6">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex items-center justify-between">
+              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Check-up de Validation Finale</h3>
+                  <h3 className="text-base font-bold text-white">Check-up de Validation Finale</h3>
                   <p className="text-xs text-slate-500">
                     Matrice de conformité pour vérifier que le dataset est 100% prêt pour scikit-learn / TensorFlow / PyTorch.
                   </p>
@@ -1748,8 +1802,8 @@ export default function App() {
                 <div
                   className={`rounded-xl px-4 py-2 font-bold text-sm ${
                     validation.is_ml_ready
-                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                      : "bg-rose-100 text-rose-800 border border-rose-300"
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                      : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
                   }`}
                 >
                   {validation.overall_status === "READY" ? "✓ DATASET PRÊT POUR LE ML" : "⚠ ACTIONS REQUISES"}
@@ -1760,24 +1814,24 @@ export default function App() {
                 {validation.checks.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex items-start justify-between gap-4"
+                    className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm flex items-start justify-between gap-4"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-slate-900">{c.name}</span>
+                        <span className="font-bold text-sm text-white">{c.name}</span>
                         <span
                           className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase font-mono ${
                             c.status === "PASS"
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "bg-emerald-500/20 text-emerald-300"
                               : c.status === "WARNING"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-rose-100 text-rose-800"
+                              ? "bg-amber-500/20 text-amber-300"
+                              : "bg-rose-500/20 text-rose-300"
                           }`}
                         >
                           {c.status}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600">{c.message}</p>
+                      <p className="text-xs text-slate-400">{c.message}</p>
                       <span className="text-[11px] text-slate-400 italic">{c.details}</span>
                     </div>
                   </div>
@@ -1790,7 +1844,7 @@ export default function App() {
           {activeTab === "export" && sessionId && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Moteur d'Export & Rapports Professionnels</h3>
+                <h3 className="text-base font-bold text-white">Moteur d'Export & Rapports Professionnels</h3>
                 <p className="text-xs text-slate-500">
                   Téléchargez le dataset préparé dans le format de votre choix et obtenez le rapport complet d'ingénierie.
                 </p>
@@ -1798,8 +1852,8 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {/* CSV */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">Dataset Nettoyé (CSV)</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">Dataset Nettoyé (CSV)</h4>
                   <p className="text-xs text-slate-500">Fichier CSV universel encodé en UTF-8.</p>
                   <a
                     href={api.getExportUrl(sessionId, "csv")}
@@ -1811,12 +1865,12 @@ export default function App() {
                 </div>
 
                 {/* Excel Audit Report (Academic TP & Professional Governance) */}
-                <div className="rounded-xl border-2 border-emerald-400 bg-emerald-50/60 p-5 shadow-sm space-y-3 relative">
+                <div className="rounded-xl border-2 border-emerald-500/50 bg-emerald-950/30 p-5 shadow-sm space-y-3 relative">
                   <span className="absolute -top-2.5 right-4 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
                     Recommandé TP
                   </span>
-                  <h4 className="font-semibold text-sm text-emerald-950">Rapport d'Audit Excel (6 Feuilles)</h4>
-                  <p className="text-xs text-emerald-800/80">
+                  <h4 className="font-semibold text-sm text-emerald-300">Rapport d'Audit Excel (6 Feuilles)</h4>
+                  <p className="text-xs text-emerald-300/80">
                     Traçabilité complète: Résumé, Dictionnaire (13 cols), Diagnostics, Log d'audit, Validation ML & Dataset.
                   </p>
                   <a
@@ -1829,8 +1883,8 @@ export default function App() {
                 </div>
 
                 {/* Excel */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">Dataset Nettoyé (Excel)</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">Dataset Nettoyé (Excel)</h4>
                   <p className="text-xs text-slate-500">Classeur .xlsx prêt pour tableurs et BI.</p>
                   <a
                     href={api.getExportUrl(sessionId, "excel")}
@@ -1842,8 +1896,8 @@ export default function App() {
                 </div>
 
                 {/* JSON */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">Dataset Nettoyé (JSON)</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">Dataset Nettoyé (JSON)</h4>
                   <p className="text-xs text-slate-500">Orientation records pour APIs REST ou MongoDB.</p>
                   <a
                     href={api.getExportUrl(sessionId, "json")}
@@ -1855,8 +1909,8 @@ export default function App() {
                 </div>
 
                 {/* ML Split ZIP */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">Archive ML Split (ZIP)</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">Archive ML Split (ZIP)</h4>
                   <p className="text-xs text-slate-500">Contient X_train, X_test, y_train, y_test séparés.</p>
                   <a
                     href={api.getExportUrl(sessionId, "ml-split-zip")}
@@ -1868,22 +1922,22 @@ export default function App() {
                 </div>
 
                 {/* HTML Report */}
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-slate-800">Rapport Complet (HTML)</h4>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-slate-200">Rapport Complet (HTML)</h4>
                   <p className="text-xs text-slate-500">Rapport interactif avec tableaux et styles intégrés.</p>
                   <a
                     href={api.getExportUrl(sessionId, "report/html")}
                     download
-                    className="block w-full text-center rounded-lg bg-slate-100 border border-slate-300 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition"
+                    className="block w-full text-center rounded-lg bg-slate-800 border border-slate-700 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-200 transition"
                   >
                     Télécharger Rapport HTML
                   </a>
                 </div>
 
                 {/* PDF Report */}
-                <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-5 shadow-sm space-y-3">
-                  <h4 className="font-semibold text-sm text-blue-900">Rapport Exécutif (PDF)</h4>
-                  <p className="text-xs text-blue-700/80">Document officiel généré par ReportLab avec traçabilité complète.</p>
+                <div className="rounded-xl border border-blue-500/30 bg-blue-950/30 p-5 shadow-sm space-y-3">
+                  <h4 className="font-semibold text-sm text-blue-300">Rapport Exécutif (PDF)</h4>
+                  <p className="text-xs text-blue-400/80">Document officiel généré par ReportLab avec traçabilité complète.</p>
                   <a
                     href={api.getExportUrl(sessionId, "report/pdf")}
                     download

@@ -18,11 +18,11 @@ export const HistogramChart: React.FC<HistogramProps> = ({ data, columnName }) =
   const barWidth = width / data.length;
 
   return (
-    <div className="relative rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-      <div className="flex items-center justify-between text-xs font-medium text-slate-600 mb-2">
+    <div className="relative rounded-lg border border-slate-800/60 bg-slate-800/40 p-3">
+      <div className="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
         <span>Histogramme de Distribution — {columnName}</span>
         {hovered && (
-          <span className="font-mono text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+          <span className="font-mono text-blue-600 font-bold bg-blue-950/30 px-2 py-0.5 rounded border border-blue-500/20">
             [{hovered.bin_start} - {hovered.bin_end}]: {hovered.count} éch.
           </span>
         )}
@@ -55,7 +55,7 @@ export const HistogramChart: React.FC<HistogramProps> = ({ data, columnName }) =
           );
         })}
         {/* Baseline */}
-        <line x1="0" y1={height - 15} x2={width} y2={height - 15} stroke="#cbd5e1" strokeWidth="1" />
+        <line x1="0" y1={height - 15} x2={width} y2={height - 15} stroke="#334155" strokeWidth="1" />
       </svg>
       <div className="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
         <span>{data[0]?.bin_start}</span>
@@ -102,10 +102,10 @@ export const BoxplotChart: React.FC<BoxplotProps> = ({ stats, columnName }) => {
   const boxHeight = 32;
 
   return (
-    <div className="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-      <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
+    <div className="rounded-lg border border-slate-800/60 bg-slate-800/40 p-3">
+      <div className="flex justify-between text-xs font-medium text-slate-400 mb-1">
         <span>Boxplot (Boîte à Moustaches & IQR) — {columnName}</span>
-        <span className="font-mono text-emerald-700 text-[11px]">
+        <span className="font-mono text-emerald-400 text-[11px]">
           Médiane: {stats.median} | IQR: {(stats.q75 - stats.q25).toFixed(2)}
         </span>
       </div>
@@ -130,7 +130,7 @@ export const BoxplotChart: React.FC<BoxplotProps> = ({ stats, columnName }) => {
           y={centerY - boxHeight / 2}
           width={Math.max(2, xQ75 - xQ25)}
           height={boxHeight}
-          className="fill-blue-100 stroke-blue-600"
+          className="fill-blue-900/40 stroke-blue-400"
           strokeWidth="1.5"
           rx="3"
         />
@@ -173,15 +173,15 @@ export const CategoricalBarsChart: React.FC<CategoricalBarsProps> = ({ data, col
   const maxPct = Math.max(...data.map((d) => d.pct), 1);
 
   return (
-    <div className="rounded-lg border border-slate-100 bg-slate-50/50 p-3 space-y-2">
-      <div className="flex justify-between text-xs font-medium text-slate-600 mb-2">
+    <div className="rounded-lg border border-slate-800/60 bg-slate-800/40 p-3 space-y-2">
+      <div className="flex justify-between text-xs font-medium text-slate-400 mb-2">
         <span>Top Modalités — {columnName}</span>
         <span className="text-[11px] text-slate-400">{data.length} affichées</span>
       </div>
       <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
         {data.map((item, idx) => (
           <div key={idx} className="space-y-0.5">
-            <div className="flex justify-between text-xs text-slate-700">
+            <div className="flex justify-between text-xs text-slate-300">
               <span className="font-medium truncate max-w-[180px]">{item.value || "<vide>"}</span>
               <span className="font-mono text-slate-500 text-[11px]">
                 {item.count} ({item.pct}%)
@@ -189,7 +189,7 @@ export const CategoricalBarsChart: React.FC<CategoricalBarsProps> = ({ data, col
             </div>
             <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
               <div
-                className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                className="h-full rounded-full bg-indigo-950/300 transition-all duration-300"
                 style={{ width: `${(item.pct / maxPct) * 100}%` }}
               />
             </div>
@@ -226,18 +226,18 @@ export const CorrelationHeatmap: React.FC<CorrelationMatrixProps> = ({ correlati
   };
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-4">
-      <h4 className="text-sm font-semibold text-slate-800 mb-3">
+    <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/60 p-4">
+      <h4 className="text-sm font-semibold text-slate-200 mb-3">
         Matrice de Corrélation de Pearson
       </h4>
       <table className="text-[11px] border-collapse font-mono">
         <thead>
           <tr>
-            <th className="p-2 border border-slate-200 bg-slate-50 text-left font-sans font-semibold text-slate-600">
+            <th className="p-2 border border-slate-800 bg-slate-800/50 text-left font-sans font-semibold text-slate-400">
               Feature
             </th>
             {columns.map((c) => (
-              <th key={c} className="p-2 border border-slate-200 bg-slate-50 text-center font-sans font-medium text-slate-700 truncate max-w-[80px]" title={c}>
+              <th key={c} className="p-2 border border-slate-800 bg-slate-800/50 text-center font-sans font-medium text-slate-300 truncate max-w-[80px]" title={c}>
                 {c}
               </th>
             ))}
@@ -246,13 +246,13 @@ export const CorrelationHeatmap: React.FC<CorrelationMatrixProps> = ({ correlati
         <tbody>
           {pearson.data.map((row, rIdx) => (
             <tr key={columns[rIdx]}>
-              <td className="p-2 border border-slate-200 font-sans font-medium text-slate-800 bg-slate-50 truncate max-w-[120px]" title={columns[rIdx]}>
+              <td className="p-2 border border-slate-800 font-sans font-medium text-slate-200 bg-slate-800/50 truncate max-w-[120px]" title={columns[rIdx]}>
                 {columns[rIdx]}
               </td>
               {row.map((val, cIdx) => (
                 <td
                   key={cIdx}
-                  className="p-2 border border-slate-200 text-center font-semibold text-slate-900 transition hover:scale-105"
+                  className="p-2 border border-slate-800 text-center font-semibold text-white transition hover:scale-105"
                   style={{ backgroundColor: getColor(val) }}
                   title={`${columns[rIdx]} vs ${columns[cIdx]}: ${val}`}
                 >

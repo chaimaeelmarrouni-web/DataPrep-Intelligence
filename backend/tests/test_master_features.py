@@ -220,4 +220,20 @@ def test_exact_8_axis_diagnostics(sample_dataset):
         assert "alternatives" in d
         assert "action_tab" in d
 
+def test_sample_banking_fraud_benchmark_dataset():
+    """Verifies that the banking fraud benchmark dataset conforms to all 14 required columns and properties."""
+    from scripts.generate_fraud_dataset import generate_fraud_dataset
+    df = generate_fraud_dataset(500)
+    expected_cols = [
+        "transaction_id", "client_id", "date", "heure", "montant", "devise",
+        "type_transaction", "lieu", "canal", "moyen_paiement",
+        "categorie_commerce", "device_utilise", "score_risque_client", "is_fraud"
+    ]
+    assert list(df.columns) == expected_cols
+    assert df.shape == (500, 14)
+    assert set(df["is_fraud"].unique()) == {0, 1}
+    assert df["score_risque_client"].isna().sum() > 0  # has missingness to exercise imputation
+    assert df["montant"].max() > 10000.0  # has outliers to exercise outlier detection
+
+
 

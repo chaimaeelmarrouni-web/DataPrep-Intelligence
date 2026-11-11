@@ -27,6 +27,11 @@ class KNNImputeRequest(BaseModel):
     n_neighbors: int = 5
     weights: str = "uniform"
 
+class IterativeImputeRequest(BaseModel):
+    columns: List[str]
+    max_iter: int = 10
+    random_state: int = 42
+
 class HandleOutliersRequest(BaseModel):
     column: str
     method: str = "IQR"  # 'IQR', 'Z_SCORE', 'CUSTOM'

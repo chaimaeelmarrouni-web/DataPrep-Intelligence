@@ -66,3 +66,27 @@ async def reset_dataset(session_id: str):
         "message": "Dataset successfully reset to raw original state.",
         "shape": list(session.df_current.shape),
     }
+
+@router.post("/sample/banking-fraud")
+async def load_sample_banking_fraud():
+    """Loads the official banking fraud benchmark dataset (Dataset_Fraude_Bancaire_complete.csv)."""
+    import os
+    csv_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "storage", "Dataset_Fraude_Bancaire_complete.csv")
+    if not os.path.exists(csv_path):
+        from scripts.generate_fraud_dataset import generate_fraud_dataset
+        df = generate_fraud_dataset(500)
+        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+        df.to_csv(csv_path, index=False)
+    else:
+        df = pd.read_csv(csv_path)
+
+    session = session_manager.create_session("Dataset_Fraude_Bancaire_complete.csv", df)
+    return {
+        "session_id": session.session_id,
+        "filename": session.filename,
+        "created_at": session.created_at,
+        "metadata": {"source": "official_sample_benchmark", "description": "Détection de fraude bancaire tabulaire multivariable"},
+        "shape": list(df.shape),
+        "columns": list(df.columns),
+        "dtypes": {col: str(df[col].dtype) for col in df.columns},
+    }

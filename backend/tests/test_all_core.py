@@ -112,10 +112,21 @@ def test_cleaning_imputation_and_knn(sample_mixed_df):
     assert df_imputed["age"].isna().sum() == 0
     assert info["imputed_count"] > 0
 
+    # Forward fill and Backward fill
+    df_ffill, ffill_info = CleaningEngine.impute_column(sample_mixed_df, "age", "FORWARD_FILL")
+    assert df_ffill["age"].isna().sum() == 0
+    assert ffill_info["strategy"] == "FORWARD_FILL"
+
     # KNN Imputation
     df_knn, knn_info = CleaningEngine.impute_knn(sample_mixed_df, ["age", "income"], n_neighbors=3)
     assert df_knn["age"].isna().sum() == 0
     assert df_knn["income"].isna().sum() == 0
+
+    # Iterative Imputer (MICE)
+    df_mice, mice_info = CleaningEngine.impute_iterative(sample_mixed_df, ["age", "income"], max_iter=5)
+    assert df_mice["age"].isna().sum() == 0
+    assert df_mice["income"].isna().sum() == 0
+    assert mice_info["method"] == "MICE_BAYESIAN_RIDGE"
 
 def test_cleaning_outliers(sample_mixed_df):
     df_winsor, info = CleaningEngine.handle_outliers(sample_mixed_df, "income", method="IQR", action="WINSORIZE")

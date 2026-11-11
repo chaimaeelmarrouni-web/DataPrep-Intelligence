@@ -136,7 +136,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
     return (
       <div className="flex h-72 items-center justify-center">
         <RefreshCw className="h-7 w-7 animate-spin text-blue-600" />
-        <span className="ml-3 text-sm font-medium text-slate-600">
+        <span className="ml-3 text-sm font-medium text-slate-400">
           Chargement du laboratoire de rééquilibrage...
         </span>
       </div>
@@ -149,35 +149,35 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. Header & Scientific Integrity Guard Banner */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-6 shadow-sm">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-500/20">
               <Scale className="h-5 w-5" />
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-xl font-bold tracking-tight text-white">
               Data Balancing Lab
             </h2>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-100">
+            <span className="rounded-full bg-indigo-950/30 px-2.5 py-0.5 text-xs font-semibold text-indigo-300 border border-indigo-500/20">
               ROS • RUS • SMOTE
             </span>
           </div>
           <p className="text-xs text-slate-500">
             Laboratoire de rééchantillonnage scientifique pour apprentissage supervisé.
-            Garantit l'absence totale de fuite de données (<span className="font-semibold text-slate-700">Zero Data Leakage</span>).
+            Garantit l'absence totale de fuite de données (<span className="font-semibold text-slate-300">Zero Data Leakage</span>).
           </p>
         </div>
 
         {/* Badges and Shortcuts */}
         <div className="flex flex-wrap items-center gap-2">
           {status?.has_split ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm">
+            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 shadow-sm">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <span>Train Partition Only (Anti-Leakage Actif)</span>
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+              <span className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-amber-300">
                 <AlertCircle className="h-4 w-4 text-amber-600" />
                 Train/Test Split requis
               </span>
@@ -194,7 +194,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
           )}
 
           {status?.has_pipeline && (
-            <div className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800">
+            <div className="flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-950/30 px-3 py-1.5 text-xs font-medium text-blue-300">
               <Cpu className="h-3.5 w-3.5 text-blue-600" />
               <span>Pipeline normalisé actif (Scaled Features)</span>
             </div>
@@ -204,7 +204,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
 
       {/* General Error Banner */}
       {generalError && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-start gap-2.5">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-4 text-xs text-rose-300 flex items-start gap-2.5">
           <AlertCircle className="h-4 w-4 text-rose-600 mt-0.5 shrink-0" />
           <div>
             <span className="font-bold">Erreur : </span>
@@ -215,16 +215,16 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
 
       {/* Warning if no split */}
       {!status?.has_split && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 space-y-3">
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-950/30 p-6 space-y-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white shrink-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-950/300 text-white shrink-0">
               <AlertCircle className="h-5 w-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-amber-900">
+              <h3 className="text-sm font-bold text-amber-300">
                 Règle Méthodologique Fondamentale : Aucun Rééquilibrage Avant le Partitionnement
               </h3>
-              <p className="text-xs text-amber-800 leading-relaxed">
+              <p className="text-xs text-amber-300 leading-relaxed">
                 Appliquer un rééchantillonnage (qu'il soit par duplication ROS ou génération synthétique SMOTE)
                 sur l'ensemble du dataset avant le découpage Train/Test est une erreur de modélisation critique appelée{" "}
                 <strong className="underline">Data Leakage (fuite de données)</strong>. Les points synthétiques
@@ -251,7 +251,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
       {status?.has_split && dist && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Diagnostic overview */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Variable Cible ({status.target_column})
@@ -259,8 +259,8 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                   isImbalanced
-                    ? "bg-rose-50 text-rose-700 border border-rose-200"
-                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    ? "bg-rose-950/30 text-rose-400 border border-rose-500/30"
+                    : "bg-emerald-950/30 text-emerald-400 border border-emerald-500/30"
                 }`}
               >
                 {isImbalanced ? "Déséquilibré" : "Équilibré"}
@@ -269,17 +269,17 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
 
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <span className="text-2xl font-black text-slate-900">
+                <span className="text-2xl font-black text-white">
                   {dist.imbalance_ratio}:1
                 </span>
                 <span className="text-xs text-slate-500">Ratio Majoritaire / Minoritaire</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed">
                 {isImbalanced ? (
                   <>
-                    La classe majoritaire <code className="font-semibold text-slate-900">"{dist.majority_class}"</code> est{" "}
+                    La classe majoritaire <code className="font-semibold text-white">"{dist.majority_class}"</code> est{" "}
                     <strong>{dist.imbalance_ratio} fois</strong> plus fréquente que la classe minoritaire{" "}
-                    <code className="font-semibold text-slate-900">"{dist.minority_class}"</code> dans le Train Set.
+                    <code className="font-semibold text-white">"{dist.minority_class}"</code> dans le Train Set.
                   </>
                 ) : (
                   "Les classes sont harmonieusement réparties dans la partition d'entraînement."
@@ -287,14 +287,14 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </p>
             </div>
 
-            <div className="border-t border-slate-100 pt-3 space-y-1.5 text-xs text-slate-600">
+            <div className="border-t border-slate-800/60 pt-3 space-y-1.5 text-xs text-slate-400">
               <div className="flex justify-between">
                 <span className="text-slate-500">Total Train :</span>
-                <span className="font-semibold text-slate-900">{dist.total_samples} observations</span>
+                <span className="font-semibold text-white">{dist.total_samples} observations</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Nombre de classes :</span>
-                <span className="font-semibold text-slate-900">{dist.n_classes}</span>
+                <span className="font-semibold text-white">{dist.n_classes}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Statut Rééquilibrage :</span>
@@ -306,10 +306,10 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
           </div>
 
           {/* Detailed Class Bars */}
-          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm flex flex-col justify-between">
+          <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3 shadow-sm flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h3 className="text-sm font-bold text-slate-900">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-800/60">
+                <h3 className="text-sm font-bold text-white">
                   Répartition Initiale des Classes dans Train (X_train, y_train)
                 </h3>
                 <span className="text-xs text-slate-400">Effectifs réels</span>
@@ -325,30 +325,30 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                     <div key={clsLabel} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 font-mono">Classe {clsLabel}</span>
+                          <span className="font-bold text-white font-mono">Classe {clsLabel}</span>
                           {isMaj && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
                               Majoritaire
                             </span>
                           )}
                           {isMin && (
-                            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 border border-rose-200">
+                            <span className="rounded bg-rose-950/30 px-1.5 py-0.5 text-[10px] font-semibold text-rose-400 border border-rose-500/30">
                               Minoritaire
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 font-mono">
-                          <span className="font-semibold text-slate-800">{cnt} obs</span>
+                          <span className="font-semibold text-slate-200">{cnt} obs</span>
                           <span className="text-slate-400">({pct}%)</span>
                         </div>
                       </div>
 
                       {/* Progress bar */}
-                      <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
                             isMin
-                              ? "bg-rose-500"
+                              ? "bg-rose-950/300"
                               : isMaj
                               ? "bg-indigo-600"
                               : "bg-blue-400"
@@ -362,7 +362,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-500 flex items-center justify-between">
+            <div className="rounded-xl bg-slate-800/50 p-2.5 text-[11px] text-slate-500 flex items-center justify-between">
               <span>Rappel : La partition Test (X_test, y_test) reste strictement intacte pour l'évaluation.</span>
               <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 ml-2" />
             </div>
@@ -374,7 +374,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
       {status?.has_split && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-white">
               1. Choix de l'Algorithme de Rééquilibrage
             </h3>
             <span className="text-xs text-slate-500">Sélectionnez la technique adaptée à vos contraintes de données</span>
@@ -386,12 +386,12 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               onClick={() => setMethod("ROS")}
               className={`cursor-pointer rounded-2xl border p-5 transition-all space-y-3 relative ${
                 method === "ROS"
-                  ? "border-blue-600 bg-blue-50/40 ring-2 ring-blue-500/20 shadow-md"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                  ? "border-blue-600 bg-blue-950/30 ring-2 ring-blue-500/20 shadow-md"
+                  : "border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-slate-900">Random Over-Sampling (ROS)</span>
+                <span className="font-bold text-sm text-white">Random Over-Sampling (ROS)</span>
                 <input
                   type="radio"
                   name="method"
@@ -402,20 +402,20 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-1">
-                <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800">
+                <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
                   Sur-échantillonnage
                 </span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
                   Avec remise
                 </span>
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed">
                 Duplique aléatoirement des observations de la classe minoritaire avec remise jusqu'à atteindre l'équilibre désiré.
               </p>
 
-              <div className="border-t border-slate-100 pt-2 text-[11px] space-y-1">
-                <div className="text-emerald-700 font-medium">✓ Ne perd aucune information d'origine</div>
+              <div className="border-t border-slate-800/60 pt-2 text-[11px] space-y-1">
+                <div className="text-emerald-400 font-medium">✓ Ne perd aucune information d'origine</div>
                 <div className="text-amber-700">⚠ Risque d'overfitting sur doublons</div>
               </div>
             </div>
@@ -425,12 +425,12 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               onClick={() => setMethod("RUS")}
               className={`cursor-pointer rounded-2xl border p-5 transition-all space-y-3 relative ${
                 method === "RUS"
-                  ? "border-blue-600 bg-blue-50/40 ring-2 ring-blue-500/20 shadow-md"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                  ? "border-blue-600 bg-blue-950/30 ring-2 ring-blue-500/20 shadow-md"
+                  : "border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-slate-900">Random Under-Sampling (RUS)</span>
+                <span className="font-bold text-sm text-white">Random Under-Sampling (RUS)</span>
                 <input
                   type="radio"
                   name="method"
@@ -441,21 +441,21 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-1">
-                <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-800">
+                <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
                   Sous-échantillonnage
                 </span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
                   Sans remise
                 </span>
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed">
                 Supprime aléatoirement des observations de la classe majoritaire pour abaisser sa taille au niveau cible.
               </p>
 
-              <div className="border-t border-slate-100 pt-2 text-[11px] space-y-1">
-                <div className="text-emerald-700 font-medium">✓ Réduit considérablement le temps d'entraînement</div>
-                <div className="text-rose-700">⚠ Perte potentielle d'informations utiles</div>
+              <div className="border-t border-slate-800/60 pt-2 text-[11px] space-y-1">
+                <div className="text-emerald-400 font-medium">✓ Réduit considérablement le temps d'entraînement</div>
+                <div className="text-rose-400">⚠ Perte potentielle d'informations utiles</div>
               </div>
             </div>
 
@@ -468,15 +468,15 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               }}
               className={`cursor-pointer rounded-2xl border p-5 transition-all space-y-3 relative ${
                 !status.ready_for_smote
-                  ? "opacity-60 bg-slate-50 border-dashed border-slate-300 cursor-not-allowed"
+                  ? "opacity-60 bg-slate-800/50 border-dashed border-slate-700 cursor-not-allowed"
                   : method === "SMOTE"
-                  ? "border-blue-600 bg-blue-50/40 ring-2 ring-blue-500/20 shadow-md"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                  ? "border-blue-600 bg-blue-950/30 ring-2 ring-blue-500/20 shadow-md"
+                  : "border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-sm text-slate-900">SMOTE (Synthétique k-NN)</span>
+                  <span className="font-bold text-sm text-white">SMOTE (Synthétique k-NN)</span>
                   <Sparkles className="h-4 w-4 text-amber-500" />
                 </div>
                 <input
@@ -490,25 +490,25 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-1">
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                   Standard Académique
                 </span>
-                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                   Interpolation Convexe
                 </span>
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed">
                 Génère des observations synthétiques le long des segments reliant les $k$ plus proches voisins
-                (<code className="text-[10px] bg-slate-100 px-1 py-0.5 rounded">x_new = x_i + λ(x_j - x_i)</code>).
+                (<code className="text-[10px] bg-slate-800 px-1 py-0.5 rounded">x_new = x_i + λ(x_j - x_i)</code>).
               </p>
 
-              <div className="border-t border-slate-100 pt-2 text-[11px] space-y-1">
-                <div className="text-emerald-700 font-medium">✓ Pas de doublons stricts, frontière de décision lissée</div>
+              <div className="border-t border-slate-800/60 pt-2 text-[11px] space-y-1">
+                <div className="text-emerald-400 font-medium">✓ Pas de doublons stricts, frontière de décision lissée</div>
                 {status.ready_for_smote ? (
-                  <div className="text-blue-700">Prêt à l'emploi (Features numériques validées)</div>
+                  <div className="text-blue-400">Prêt à l'emploi (Features numériques validées)</div>
                 ) : (
-                  <div className="text-rose-700 font-medium">
+                  <div className="text-rose-400 font-medium">
                     Bloqué : {status.smote_blocking_reasons[0] ?? "Préalables requis"}
                   </div>
                 )}
@@ -522,11 +522,11 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
       {status?.has_split && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Controls Column (5 cols) */}
-          <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-5 shadow-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-5 shadow-sm">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800/60">
               <div className="flex items-center gap-2">
                 <Sliders className="h-4 w-4 text-blue-600" />
-                <h3 className="text-sm font-bold text-slate-900">2. Configuration des Paramètres</h3>
+                <h3 className="text-sm font-bold text-white">2. Configuration des Paramètres</h3>
               </div>
               <span className="text-[11px] font-mono text-slate-400">Méthode: {method}</span>
             </div>
@@ -534,11 +534,11 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             {/* Sampling strategy slider */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <label className="font-semibold text-slate-700 flex items-center gap-1">
+                <label className="font-semibold text-slate-300 flex items-center gap-1">
                   Ratio Cible (sampling_strategy α)
                   <span className="text-slate-400 font-normal">:</span>
                 </label>
-                <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono font-bold text-indigo-700 text-xs">
+                <span className="rounded bg-indigo-950/30 px-2 py-0.5 font-mono font-bold text-indigo-300 text-xs">
                   {samplingStrategy.toFixed(2)} ({Math.round(samplingStrategy * 100)}%)
                 </span>
               </div>
@@ -568,12 +568,12 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
 
             {/* k-Neighbors slider (SMOTE only) */}
             {method === "SMOTE" && (
-              <div className="space-y-2 border-t border-slate-100 pt-3">
+              <div className="space-y-2 border-t border-slate-800/60 pt-3">
                 <div className="flex items-center justify-between text-xs">
-                  <label className="font-semibold text-slate-700 flex items-center gap-1">
+                  <label className="font-semibold text-slate-300 flex items-center gap-1">
                     Voisins k-NN (k_neighbors) :
                   </label>
-                  <span className="rounded bg-amber-50 px-2 py-0.5 font-mono font-bold text-amber-700 text-xs">
+                  <span className="rounded bg-amber-950/30 px-2 py-0.5 font-mono font-bold text-amber-700 text-xs">
                     k = {kNeighbors}
                   </span>
                 </div>
@@ -596,14 +596,14 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             )}
 
             {/* Random State input */}
-            <div className="space-y-1.5 border-t border-slate-100 pt-3">
+            <div className="space-y-1.5 border-t border-slate-800/60 pt-3">
               <div className="flex items-center justify-between text-xs">
-                <label className="font-semibold text-slate-700">Graine Aléatoire (random_state) :</label>
+                <label className="font-semibold text-slate-300">Graine Aléatoire (random_state) :</label>
                 <input
                   type="number"
                   value={randomState}
                   onChange={(e) => setRandomState(parseInt(e.target.value, 10) || 0)}
-                  className="w-20 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono text-right"
+                  className="w-20 rounded-lg border border-slate-700 px-2.5 py-1 text-xs font-mono text-right"
                 />
               </div>
               <p className="text-[10px] text-slate-400">
@@ -612,7 +612,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             </div>
 
             {/* Apply Action Button */}
-            <div className="border-t border-slate-100 pt-4 space-y-2">
+            <div className="border-t border-slate-800/60 pt-4 space-y-2">
               <button
                 onClick={handleApply}
                 disabled={loadingApply || !preview?.can_apply}
@@ -644,12 +644,12 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
           </div>
 
           {/* Live Preview Column (7 cols) */}
-          <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm flex flex-col justify-between">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4 shadow-sm flex flex-col justify-between">
             <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-800/60">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-emerald-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-white">
                     3. Prévisualisation Instantanée (Non-destructive)
                   </h3>
                 </div>
@@ -662,7 +662,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </div>
 
               {previewError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                <div className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-3 text-xs text-rose-300">
                   {previewError}
                 </div>
               )}
@@ -671,9 +671,9 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                 <div className="space-y-4">
                   {/* Summary Metric Badges */}
                   <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                    <div className="rounded-xl bg-slate-800/50 p-2.5 border border-slate-800/60">
                       <span className="text-[10px] text-slate-500 uppercase font-semibold">Taille Train</span>
-                      <div className="text-sm font-bold text-slate-900">
+                      <div className="text-sm font-bold text-white">
                         {preview.initial_distribution.total_samples} → {preview.simulated_distribution.total_samples}
                       </div>
                       <span className="text-[10px] text-indigo-600 font-medium">
@@ -681,9 +681,9 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                       </span>
                     </div>
 
-                    <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                    <div className="rounded-xl bg-slate-800/50 p-2.5 border border-slate-800/60">
                       <span className="text-[10px] text-slate-500 uppercase font-semibold">Ratio Imbalance</span>
-                      <div className="text-sm font-bold text-slate-900">
+                      <div className="text-sm font-bold text-white">
                         {preview.initial_distribution.imbalance_ratio}:1 →{" "}
                         <span className="text-emerald-600">{preview.simulated_distribution.imbalance_ratio}:1</span>
                       </div>
@@ -692,9 +692,9 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                       </span>
                     </div>
 
-                    <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                    <div className="rounded-xl bg-slate-800/50 p-2.5 border border-slate-800/60">
                       <span className="text-[10px] text-slate-500 uppercase font-semibold">Impact Partition</span>
-                      <div className="text-sm font-bold text-slate-900">
+                      <div className="text-sm font-bold text-white">
                         {method === "RUS" ? "Sous-échantillonné" : "Sur-échantillonné"}
                       </div>
                       <span className="text-[10px] text-slate-500">Test: 100% Intact</span>
@@ -702,9 +702,9 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                   </div>
 
                   {/* Comparison Table */}
-                  <div className="overflow-hidden rounded-xl border border-slate-200">
+                  <div className="overflow-hidden rounded-xl border border-slate-800">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 font-semibold text-slate-700 border-b border-slate-200">
+                      <thead className="bg-slate-800/50 font-semibold text-slate-300 border-b border-slate-800">
                         <tr>
                           <th className="py-2.5 px-3">Classe</th>
                           <th className="py-2.5 px-3 text-right">Avant (Obs)</th>
@@ -713,19 +713,19 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                           <th className="py-2.5 px-3 text-right">Part Finale</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 font-mono">
+                      <tbody className="divide-y divide-slate-800/60 font-mono">
                         {Object.entries(preview.simulated_distribution.counts).map(([cls, newCnt]) => {
                           const oldCnt = preview.initial_distribution.counts[cls] ?? 0;
                           const delta = preview.samples_delta[cls] ?? 0;
                           const pct = preview.simulated_distribution.percentages[cls] ?? 0;
 
                           return (
-                            <tr key={cls} className="hover:bg-slate-50/50">
-                              <td className="py-2 px-3 font-sans font-bold text-slate-900">
+                            <tr key={cls} className="hover:bg-slate-800/40">
+                              <td className="py-2 px-3 font-sans font-bold text-white">
                                 Classe {cls}
                               </td>
                               <td className="py-2 px-3 text-right text-slate-500">{oldCnt}</td>
-                              <td className="py-2 px-3 text-right font-bold text-slate-900">{newCnt}</td>
+                              <td className="py-2 px-3 text-right font-bold text-white">{newCnt}</td>
                               <td
                                 className={`py-2 px-3 text-right font-bold ${
                                   delta > 0
@@ -737,7 +737,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
                               >
                                 {delta > 0 ? `+${delta}` : delta}
                               </td>
-                              <td className="py-2 px-3 text-right text-slate-700">{pct}%</td>
+                              <td className="py-2 px-3 text-right text-slate-300">{pct}%</td>
                             </tr>
                           );
                         })}
@@ -747,7 +747,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
 
                   {/* Can Apply Banner / Reason */}
                   {!preview.can_apply && (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex items-center gap-2">
+                    <div className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-3 text-xs text-rose-300 flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
                       <span>{preview.reason || "Impossible d'appliquer cette méthode sur ce jeu de données."}</span>
                     </div>
@@ -757,8 +757,8 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             </div>
 
             {/* Scientific Integrity Footnote */}
-            <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-slate-800">
+            <div className="rounded-xl bg-slate-800/50 p-3 text-[11px] text-slate-400 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-slate-200">
                 <Info className="h-3.5 w-3.5 text-blue-600" />
                 <span>Traçabilité & Reproductibilité Académique :</span>
               </div>
@@ -773,59 +773,59 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
 
       {/* 5. Post-Apply Confirmation Card */}
       {applyResult && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 space-y-4">
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/30/70 p-6 space-y-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/20">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-emerald-950">
+                <h3 className="text-base font-bold text-emerald-300">
                   {applyResult.message}
                 </h3>
-                <p className="text-xs text-emerald-800">
+                <p className="text-xs text-emerald-300">
                   Le jeu d'entraînement rééquilibré est prêt et stocké dans la session ML.
                 </p>
               </div>
             </div>
 
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900 border border-emerald-300">
+            <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/40">
               Zero Data Leakage Vérifié ✓
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-xl bg-white p-3 border border-emerald-200">
+            <div className="rounded-xl bg-slate-900/60 p-3 border border-emerald-500/30">
               <span className="text-slate-500 block text-[10px] uppercase font-semibold">Taille X_train</span>
-              <span className="font-mono font-bold text-slate-900">
+              <span className="font-mono font-bold text-white">
                 {applyResult.train_shape_before[0]} → {applyResult.train_shape_after[0]} lignes
               </span>
             </div>
 
-            <div className="rounded-xl bg-white p-3 border border-emerald-200">
+            <div className="rounded-xl bg-slate-900/60 p-3 border border-emerald-500/30">
               <span className="text-slate-500 block text-[10px] uppercase font-semibold">Taille X_test (Intact)</span>
-              <span className="font-mono font-bold text-slate-900">
+              <span className="font-mono font-bold text-white">
                 {applyResult.test_shape[0]} lignes × {applyResult.test_shape[1]} cols
               </span>
             </div>
 
-            <div className="rounded-xl bg-white p-3 border border-emerald-200">
+            <div className="rounded-xl bg-slate-900/60 p-3 border border-emerald-500/30">
               <span className="text-slate-500 block text-[10px] uppercase font-semibold">Ratio de Déséquilibre</span>
-              <span className="font-mono font-bold text-slate-900">
+              <span className="font-mono font-bold text-white">
                 {applyResult.dist_before.imbalance_ratio}:1 → {applyResult.dist_after.imbalance_ratio}:1
               </span>
             </div>
 
-            <div className="rounded-xl bg-white p-3 border border-emerald-200">
+            <div className="rounded-xl bg-slate-900/60 p-3 border border-emerald-500/30">
               <span className="text-slate-500 block text-[10px] uppercase font-semibold">Features Utilisées</span>
-              <span className="font-semibold text-slate-900 truncate block">
+              <span className="font-semibold text-white truncate block">
                 {applyResult.used_transformed_train ? "Pipeline (Scaled & Encoded)" : "Features Numériques Brutes"}
               </span>
             </div>
           </div>
 
           {applyResult.details?.scaling_advisory && (
-            <div className="rounded-xl bg-amber-50 p-3 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+            <div className="rounded-xl bg-amber-950/30 p-3 border border-amber-500/30 text-xs text-amber-300 flex items-start gap-2">
               <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
               <span>{applyResult.details.scaling_advisory}</span>
             </div>

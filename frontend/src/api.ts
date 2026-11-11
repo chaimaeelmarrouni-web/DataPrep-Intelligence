@@ -43,6 +43,23 @@ export async function uploadDataset(file: File): Promise<{
   return res.json();
 }
 
+export async function loadSampleBankingFraud(): Promise<{
+  session_id: string;
+  filename: string;
+  columns: string[];
+  shape: number[];
+  dtypes: Record<string, string>;
+}> {
+  const res = await fetch(`${BASE_URL}/datasets/sample/banking-fraud`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to load sample dataset" }));
+    throw new Error(err.detail || "Failed to load sample dataset");
+  }
+  return res.json();
+}
+
 export async function getDatasetPreview(sessionId: string, nRows = 15) {
   const res = await fetch(`${BASE_URL}/datasets/${sessionId}/preview?n_rows=${nRows}`);
   if (!res.ok) throw new Error("Failed to fetch preview");
@@ -150,6 +167,19 @@ export async function imputeKnn(sessionId: string, columns: string[], nNeighbors
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "KNN Imputation failed" }));
     throw new Error(err.detail || "KNN Imputation failed");
+  }
+  return res.json();
+}
+
+export async function imputeIterative(sessionId: string, columns: string[], maxIter = 10, randomState = 42) {
+  const res = await fetch(`${BASE_URL}/clean/${sessionId}/impute-iterative`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, max_iter: maxIter, random_state: randomState }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Iterative Imputation failed" }));
+    throw new Error(err.detail || "Iterative Imputation failed");
   }
   return res.json();
 }

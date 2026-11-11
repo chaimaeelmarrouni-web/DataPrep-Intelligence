@@ -3,6 +3,11 @@ from typing import Dict, Any, List, Optional, Tuple
 import pandas as pd
 import numpy as np
 from sklearn.impute import KNNImputer
+try:
+    from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+    from sklearn.impute import IterativeImputer
+except ImportError:
+    IterativeImputer = None
 
 class CleaningEngine:
     """Executes atomic data cleaning transformations."""
@@ -120,6 +125,14 @@ class CleaningEngine:
             computed_fill = fill_value if fill_value is not None else ("Inconnu" if strategy == "EXPLICIT_CATEGORY" else 0)
             df_cleaned[column] = s.fillna(computed_fill)
 
+        elif strategy in ["FORWARD_FILL", "FFILL"]:
+            df_cleaned[column] = s.ffill().bfill()
+            computed_fill = "Propagation avant (ffill)"
+
+        elif strategy in ["BACKWARD_FILL", "BFILL"]:
+            df_cleaned[column] = s.bfill().ffill()
+            computed_fill = "Propagation arrière (bfill)"
+
         else:
             raise ValueError(f"Unknown univariate imputation strategy '{strategy}'.")
 
@@ -159,6 +172,39 @@ class CleaningEngine:
             "columns": target_cols,
             "n_neighbors": n_neighbors,
             "weights": weights,
+        }
+        return df_cleaned, info
+
+    @classmethod
+    def impute_iterative(
+        cls,
+        df: pd.DataFrame,
+        columns: List[str],
+        max_iter: int = 10,
+        random_state: int = 42
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+        """Multivariate Iterative Imputation (MICE / chained equations) on numerical features."""
+        target_cols = [c for c in columns if c in df.columns and pd.api.types.is_numeric_dtype(df[c])]
+        if not target_cols:
+            raise ValueError("L'imputation itérative (MICE) requiert au moins une colonne numérique.")
+
+        if IterativeImputer is None:
+            raise RuntimeError("IterativeImputer n'est pas disponible dans votre environnement scikit-learn.")
+
+        df_cleaned = df.copy()
+        sub_data = df_cleaned[target_cols].values
+
+        imputer = IterativeImputer(max_iter=max_iter, random_state=random_state)
+        imputed_array = imputer.fit_transform(sub_data)
+
+        for i, col in enumerate(target_cols):
+            df_cleaned[col] = imputed_array[:, i]
+
+        info = {
+            "operation": "ITERATIVE_IMPUTE",
+            "columns": target_cols,
+            "max_iter": max_iter,
+            "method": "MICE_BAYESIAN_RIDGE",
         }
         return df_cleaned, info
 
