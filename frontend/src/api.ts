@@ -620,3 +620,88 @@ export async function cleanTextColumns(sessionId: string, columns: string[], str
   if (!res.ok) throw new Error("Échec du nettoyage textuel.");
   return res.json();
 }
+
+// -------------------------------------------------------------
+// Advanced Scientific Feature Analysis API
+// -------------------------------------------------------------
+
+export async function getUnivariateAnalysis(sessionId: string, column: string): Promise<any> {
+  const res = await fetch(`${BASE_URL}/analysis/${sessionId}/univariate/${encodeURIComponent(column)}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'analyse univariée." }));
+    throw new Error(err.detail || "Échec de l'analyse univariée.");
+  }
+  return res.json();
+}
+
+export async function getBivariateAnalysis(sessionId: string, colA: string, colB: string): Promise<any> {
+  const params = new URLSearchParams({ col_a: colA, col_b: colB });
+  const res = await fetch(`${BASE_URL}/analysis/${sessionId}/bivariate?${params.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'analyse bivariée." }));
+    throw new Error(err.detail || "Échec de l'analyse bivariée.");
+  }
+  return res.json();
+}
+
+export async function getMultivariateAnalysis(sessionId: string, method = "PEARSON"): Promise<any> {
+  const params = new URLSearchParams({ method });
+  const res = await fetch(`${BASE_URL}/analysis/${sessionId}/multivariate?${params.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'analyse multivariée." }));
+    throw new Error(err.detail || "Échec de l'analyse multivariée.");
+  }
+  return res.json();
+}
+
+export async function getFeatureImportanceAnalysis(sessionId: string): Promise<any> {
+  const res = await fetch(`${BASE_URL}/analysis/${sessionId}/importance`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'évaluation d'importance." }));
+    throw new Error(err.detail || "Échec de l'évaluation d'importance.");
+  }
+  return res.json();
+}
+
+// -------------------------------------------------------------
+// Cyclical, Target & Polynomial Feature Engineering API
+// -------------------------------------------------------------
+
+export async function cyclicalEncode(sessionId: string, column: string, period: number, dropOriginal = false) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/cyclical-encode`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, period, drop_original: dropOriginal }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'encodage cyclique." }));
+    throw new Error(err.detail || "Échec de l'encodage cyclique.");
+  }
+  return res.json();
+}
+
+export async function targetEncode(sessionId: string, column: string, targetColumn?: string, nSplits = 5, smoothing = 10.0) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/target-encode`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, target_column: targetColumn, n_splits: nSplits, smoothing }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec du Target Encoding." }));
+    throw new Error(err.detail || "Échec du Target Encoding.");
+  }
+  return res.json();
+}
+
+export async function polynomialFeatures(sessionId: string, columns: string[], degree = 2, interactionOnly = false) {
+  const res = await fetch(`${BASE_URL}/transform/${sessionId}/polynomial-features`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns, degree, interaction_only: interactionOnly }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de génération polynomiale." }));
+    throw new Error(err.detail || "Échec de génération polynomiale.");
+  }
+  return res.json();
+}

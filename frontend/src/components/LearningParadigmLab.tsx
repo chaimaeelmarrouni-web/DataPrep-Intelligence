@@ -408,3 +408,4 @@ export const LearningParadigmLab: React.FC<LearningParadigmLabProps> = ({
     </div>
   );
 };
+

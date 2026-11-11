@@ -78,6 +78,22 @@ class BinFeatureRequest(BaseModel):
     strategy: str = "QUANTILE"  # 'QUANTILE', 'EQUAL_WIDTH'
     custom_name: Optional[str] = None
 
+class CyclicalEncodeRequest(BaseModel):
+    column: str
+    period: float = Field(..., gt=0, description="Période du cycle (ex: 12 pour mois, 24 pour heures, 7 pour jours)")
+    drop_original: bool = False
+
+class TargetEncodeRequest(BaseModel):
+    column: str
+    target_column: Optional[str] = None
+    n_splits: int = Field(default=5, ge=2, le=10)
+    smoothing: float = Field(default=10.0, ge=0.0)
+
+class PolynomialFeaturesRequest(BaseModel):
+    columns: List[str]
+    degree: int = Field(default=2, ge=2, le=3)
+    interaction_only: bool = False
+
 class ExtractDatetimeRequest(BaseModel):
     column: str
     features: Optional[List[str]] = Field(default=["year", "month", "day", "dayofweek", "is_weekend"])

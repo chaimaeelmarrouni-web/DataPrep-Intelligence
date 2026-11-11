@@ -237,3 +237,4 @@ async def restore_checkpoint_version(session_id: str, payload: RestoreCheckpoint
         "message": f"Dataset restauré avec succès vers la version {payload.version}.",
         "shape": list(session.df_current.shape),
     }
+

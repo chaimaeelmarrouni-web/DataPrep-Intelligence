@@ -13,6 +13,9 @@ import {
   Binary,
   Divide,
   Percent,
+  Compass,
+  Target,
+  Cpu,
 } from "lucide-react";
 import { FeatureImportanceItem } from "../types";
 import * as api from "../api";
@@ -56,6 +59,19 @@ export const FeatureStudioLab: React.FC<FeatureStudioLabProps> = ({
   const [binCol, setBinCol] = useState<string>(columns[0] || "");
   const [nBins, setNBins] = useState<number>(5);
   const [binStrategy, setBinStrategy] = useState<"QUANTILE" | "EQUAL_WIDTH">("QUANTILE");
+
+  // Cyclical Encoding State
+  const [cyclicalCol, setCyclicalCol] = useState<string>(columns[0] || "");
+  const [cyclicalPeriod, setCyclicalPeriod] = useState<number>(12);
+
+  // Target Encoding State
+  const [targetEncCol, setTargetEncCol] = useState<string>(columns[0] || "");
+  const [targetEncSplits, setTargetEncSplits] = useState<number>(5);
+
+  // Polynomial Features State
+  const [selectedPolyCols, setSelectedPolyCols] = useState<string[]>([]);
+  const [polyDegree, setPolyDegree] = useState<number>(2);
+  const [polyInteractionOnly, setPolyInteractionOnly] = useState<boolean>(false);
 
   const fetchImportance = async () => {
     if (!sessionId) return;
@@ -156,6 +172,51 @@ export const FeatureStudioLab: React.FC<FeatureStudioLabProps> = ({
     setLoading(true);
     try {
       const res = await api.binFeature(sessionId, binCol, nBins, binStrategy);
+      if (showNotification) showNotification("success", res.message);
+      if (onRefreshSession) await onRefreshSession();
+      await fetchImportance();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCyclicalEncode = async () => {
+    if (!sessionId || !cyclicalCol) return;
+    setLoading(true);
+    try {
+      const res = await api.cyclicalEncode(sessionId, cyclicalCol, cyclicalPeriod);
+      if (showNotification) showNotification("success", res.message);
+      if (onRefreshSession) await onRefreshSession();
+      await fetchImportance();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTargetEncode = async () => {
+    if (!sessionId || !targetEncCol) return;
+    setLoading(true);
+    try {
+      const res = await api.targetEncode(sessionId, targetEncCol, targetColumn || undefined, targetEncSplits);
+      if (showNotification) showNotification("success", res.message);
+      if (onRefreshSession) await onRefreshSession();
+      await fetchImportance();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePolynomialFeatures = async () => {
+    if (!sessionId || selectedPolyCols.length === 0) return;
+    setLoading(true);
+    try {
+      const res = await api.polynomialFeatures(sessionId, selectedPolyCols, polyDegree, polyInteractionOnly);
       if (showNotification) showNotification("success", res.message);
       if (onRefreshSession) await onRefreshSession();
       await fetchImportance();
@@ -505,6 +566,190 @@ export const FeatureStudioLab: React.FC<FeatureStudioLabProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Cyclical Encoding */}
+          <div className="rounded-3xl border border-slate-800 bg-slate-950/70 p-6 space-y-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Compass className="h-4 w-4 text-emerald-400" />
+              Encodage Cyclique Périodique (Sin / Cos)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Transforme une variable circulaire (heure, mois, jour) en composantes orthogonales sin/cos pour préserver la continuité périodique sans saut artificiel de valeur.
+            </p>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Variable cyclique :</label>
+                <select
+                  value={cyclicalCol}
+                  onChange={(e) => setCyclicalCol(e.target.value)}
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 p-2 font-mono text-cyan-300"
+                >
+                  {columns.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Période du cycle (T) :</label>
+                <input
+                  type="number"
+                  min="2"
+                  value={cyclicalPeriod}
+                  onChange={(e) => setCyclicalPeriod(parseFloat(e.target.value) || 12)}
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 p-2 font-mono text-white"
+                  placeholder="Ex: 12 (mois), 24 (heures), 7 (jours)"
+                />
+                <span className="text-[10px] text-slate-500 mt-1 block">
+                  Ex: 12 pour mois (1-12), 24 pour heures (0-23), 7 pour jours de la semaine (1-7).
+                </span>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  onClick={handleCyclicalEncode}
+                  disabled={loading}
+                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-2.5 font-bold text-white shadow hover:brightness-110 transition active:scale-[0.98]"
+                >
+                  Générer les Composantes Sin / Cos
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Out-of-Fold Target Encoding */}
+          <div className="rounded-3xl border border-slate-800 bg-slate-950/70 p-6 space-y-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Target className="h-4 w-4 text-amber-400" />
+              Target Encoding Out-of-Fold (Anti-Leakage K-Fold)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Remplace une variable catégorielle par la moyenne régularisée de la cible calculée en K-Fold out-of-fold avec lissage m-estimate pour éliminer tout risque de data leakage.
+            </p>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Variable catégorielle à encoder :</label>
+                <select
+                  value={targetEncCol}
+                  onChange={(e) => setTargetEncCol(e.target.value)}
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 p-2 font-mono text-cyan-300"
+                >
+                  {columns.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Nombre de plis K-Fold ({targetEncSplits}) :</label>
+                <input
+                  type="range"
+                  min="2"
+                  max="10"
+                  step="1"
+                  value={targetEncSplits}
+                  onChange={(e) => setTargetEncSplits(parseInt(e.target.value) || 5)}
+                  className="w-full accent-amber-500"
+                />
+                <div className="flex justify-between text-[10px] text-slate-500 mt-1">
+                  <span>2 plis</span>
+                  <span className="text-amber-400 font-bold">{targetEncSplits} plis K-Fold</span>
+                  <span>10 plis</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-amber-500/20 bg-amber-950/20 p-2.5 text-[11px] text-amber-300">
+                <span className="font-semibold">Cible supervisée :</span>{" "}
+                {targetColumn ? (
+                  <span className="font-mono text-amber-200">{targetColumn}</span>
+                ) : (
+                  <span className="text-rose-400 font-medium">Aucune cible sélectionnée dans le dataset !</span>
+                )}
+              </div>
+
+              <div className="pt-2">
+                <button
+                  onClick={handleTargetEncode}
+                  disabled={loading || !targetColumn}
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 py-2.5 font-bold text-white shadow hover:brightness-110 transition active:scale-[0.98] disabled:opacity-40"
+                >
+                  Appliquer le Target Encoding Out-of-Fold
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Polynomial Features */}
+          <div className="rounded-3xl border border-slate-800 bg-slate-950/70 p-6 space-y-4 md:col-span-2">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-violet-400" />
+              Features Polynomiales & Termes Croisés d'Interaction (Degré 2)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Génère les interactions multiplicatives (x_i · x_j) et les termes quadratiques (x_i²) pour capter les non-linéarités complexes. Protection active : maximum 5 features sélectionnées.
+            </p>
+
+            <div className="space-y-4 text-xs">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-slate-300 font-semibold">
+                    Sélectionnez les variables numériques (Max 5, actuelles : {selectedPolyCols.length}) :
+                  </label>
+                  {selectedPolyCols.length > 5 && (
+                    <span className="text-rose-400 font-bold text-[11px]">
+                      Veuillez désélectionner {selectedPolyCols.length - 5} colonne(s).
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {columns.map((c) => (
+                    <label
+                      key={c}
+                      className={`flex items-center gap-2 rounded-xl border p-2 text-xs font-mono cursor-pointer transition ${
+                        selectedPolyCols.includes(c)
+                          ? "border-violet-500/50 bg-violet-950/40 text-violet-200"
+                          : "border-slate-800 bg-slate-900/40 text-slate-400"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedPolyCols.includes(c)}
+                        onChange={() => {
+                          setSelectedPolyCols((prev) =>
+                            prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]
+                          );
+                        }}
+                        className="accent-violet-500 rounded"
+                      />
+                      <span className="truncate">{c}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800">
+                <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={polyInteractionOnly}
+                    onChange={(e) => setPolyInteractionOnly(e.target.checked)}
+                    className="accent-violet-500 rounded"
+                  />
+                  <span>Interactions pures uniquement (x_i · x_j, exclut les puissances x_i²)</span>
+                </label>
+
+                <button
+                  onClick={handlePolynomialFeatures}
+                  disabled={loading || selectedPolyCols.length === 0 || selectedPolyCols.length > 5}
+                  className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-6 py-2.5 font-bold text-white shadow hover:brightness-110 transition active:scale-[0.98] disabled:opacity-40"
+                >
+                  Générer les Features Polynomiales ({selectedPolyCols.length} variables)
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -612,3 +857,4 @@ export const FeatureStudioLab: React.FC<FeatureStudioLabProps> = ({
     </div>
   );
 };
+

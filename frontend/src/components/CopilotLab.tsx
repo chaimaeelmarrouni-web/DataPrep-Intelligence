@@ -194,3 +194,4 @@ export const CopilotLab: React.FC<CopilotLabProps> = ({ sessionId }) => {
     </div>
   );
 };
+

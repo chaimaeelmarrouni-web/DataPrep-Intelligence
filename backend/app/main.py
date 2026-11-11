@@ -17,6 +17,7 @@ from app.api.routes_balancing import router as balancing_router
 from app.api.routes_learning_paradigm import router as paradigm_router
 from app.api.routes_feature_selection import router as feature_selection_router
 from app.api.routes_intelligence import router as intelligence_router
+from app.api.routes_advanced_analysis import router as analysis_router
 
 app = FastAPI(
     title="DataPrep Intelligence API",
@@ -47,6 +48,7 @@ app.include_router(balancing_router, prefix=API_PREFIX)
 app.include_router(paradigm_router, prefix=API_PREFIX)
 app.include_router(feature_selection_router, prefix=API_PREFIX)
 app.include_router(intelligence_router, prefix=API_PREFIX)
+app.include_router(analysis_router, prefix=API_PREFIX)
 
 @app.get("/api/health")
 async def health_check():

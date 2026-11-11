@@ -189,3 +189,35 @@ def test_dataset_versioning_and_rollback(sample_dataset):
     ok = session.restore_checkpoint("v1")
     assert ok is True
     assert "client_id" in session.df_current.columns
+
+def test_exact_8_axis_diagnostics(sample_dataset):
+    """Verifies that IntelligenceEngine produces exactly 8 axes, numbered 1 to 8 without gaps."""
+    from app.core.intelligence_engine import IntelligenceEngine
+
+    diagnoses = IntelligenceEngine.synthesize_diagnostics(
+        df=sample_dataset,
+        target_column="is_fraud",
+        learning_paradigm="SUPERVISED_CLASSIFICATION"
+    )
+
+    assert len(diagnoses) == 8
+    axis_numbers = [d["axis_number"] for d in diagnoses]
+    assert axis_numbers == [1, 2, 3, 4, 5, 6, 7, 8]
+
+    # Verify each diagnosis has required academic fields
+    for d in diagnoses:
+        assert "id" in d
+        assert "title" in d
+        assert "severity" in d
+        assert d["severity"] in ["CRITICAL", "WARNING", "INFO", "CONFORME"]
+        assert "problem" in d
+        assert "numerical_evidence" in d
+        assert "reasoning" in d
+        assert "proposed_solution" in d
+        assert "scientific_justification" in d
+        assert "expected_impact" in d
+        assert "limitations" in d
+        assert "alternatives" in d
+        assert "action_tab" in d
+
+

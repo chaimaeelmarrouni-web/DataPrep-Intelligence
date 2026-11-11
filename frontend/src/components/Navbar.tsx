@@ -61,7 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               DataPrep <span className="bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">Intelligence</span>
             </span>
             <span className="rounded-md border border-cyan-500/30 bg-cyan-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-cyan-300">
-              3D SaaS v2.0
+              AI-Ready Data Core
             </span>
           </div>
           <p className="text-[11px] text-slate-400 hidden sm:block">

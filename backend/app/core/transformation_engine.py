@@ -379,3 +379,140 @@ class TransformationEngine:
             "drop_original": drop_original,
         }
         return df_transformed, info
+
+    @classmethod
+    def cyclical_encode(
+        cls,
+        df: pd.DataFrame,
+        column: str,
+        period: float,
+        drop_original: bool = False
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+        """Encodes periodic/cyclical variables into sine and cosine coordinates."""
+        if column not in df.columns:
+            raise ValueError(f"La colonne '{column}' n'existe pas.")
+
+        if period <= 0:
+            raise ValueError("La période doit être strictement positive.")
+
+        df_transformed = df.copy()
+        s = pd.to_numeric(df_transformed[column], errors='coerce').fillna(0.0)
+
+        sin_col = f"{column}_sin"
+        cos_col = f"{column}_cos"
+
+        df_transformed[sin_col] = np.sin(2 * np.pi * s / period)
+        df_transformed[cos_col] = np.cos(2 * np.pi * s / period)
+
+        if drop_original:
+            df_transformed.drop(columns=[column], inplace=True)
+
+        info = {
+            "operation": "CYCLICAL_ENCODE",
+            "source_column": column,
+            "period": period,
+            "created_columns": [sin_col, cos_col],
+            "drop_original": drop_original,
+        }
+        return df_transformed, info
+
+    @classmethod
+    def target_encode_kfold(
+        cls,
+        df: pd.DataFrame,
+        column: str,
+        target_column: str,
+        n_splits: int = 5,
+        smoothing: float = 10.0
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+        """
+        Applies out-of-fold target encoding with m-estimate smoothing.
+        Prevents direct target leakage by calculating out-of-fold conditional target expectations.
+        Formula: S_c = (n_c * mean_c + m * global_mean) / (n_c + m)
+        """
+        if column not in df.columns:
+            raise ValueError(f"La colonne '{column}' n'existe pas.")
+
+        if target_column not in df.columns:
+            raise ValueError(f"La colonne cible '{target_column}' n'existe pas.")
+
+        df_transformed = df.copy()
+        y = pd.to_numeric(df_transformed[target_column], errors='coerce')
+        if y.isna().all():
+            raise ValueError("La variable cible doit contenir des valeurs numériques exploitables.")
+
+        global_mean = float(y.mean())
+        new_col = f"{column}_target_encoded"
+        df_transformed[new_col] = global_mean
+
+        # K-Fold Out-of-Fold computation
+        from sklearn.model_selection import KFold
+        kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)
+
+        for train_idx, val_idx in kf.split(df_transformed):
+            train_sub = df_transformed.iloc[train_idx]
+            val_sub = df_transformed.iloc[val_idx]
+
+            # Compute category stats on train partition of fold
+            stats = train_sub.groupby(column)[target_column].agg(['count', 'mean'])
+            smoothed = (stats['count'] * stats['mean'] + smoothing * global_mean) / (stats['count'] + smoothing)
+            mapping = smoothed.to_dict()
+
+            df_transformed.iloc[val_idx, df_transformed.columns.get_loc(new_col)] = (
+                val_sub[column].map(mapping).fillna(global_mean)
+            )
+
+        info = {
+            "operation": "TARGET_ENCODE_KFOLD",
+            "source_column": column,
+            "target_column": target_column,
+            "created_column": new_col,
+            "n_splits": n_splits,
+            "smoothing": smoothing,
+            "leakage_protection": "Out-of-fold K-Fold CV",
+        }
+        return df_transformed, info
+
+    @classmethod
+    def create_polynomial_features(
+        cls,
+        df: pd.DataFrame,
+        columns: List[str],
+        degree: int = 2,
+        interaction_only: bool = False
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+        """
+        Generates degree-2 polynomial and interaction features with safeguard against feature explosion.
+        Maximum 5 columns permitted simultaneously.
+        """
+        valid_cols = [c for c in columns if c in df.columns and pd.api.types.is_numeric_dtype(df[c])]
+        if len(valid_cols) < 1:
+            raise ValueError("Au moins une variable numérique est requise pour les features polynomiales.")
+
+        if len(valid_cols) > 5:
+            raise ValueError("Pour prévenir l'explosion combinatoire, sélectionnez au maximum 5 variables pour les features polynomiales.")
+
+        from sklearn.preprocessing import PolynomialFeatures
+        poly = PolynomialFeatures(degree=degree, interaction_only=interaction_only, include_bias=False)
+
+        sub_df = df[valid_cols].fillna(df[valid_cols].median())
+        poly_vals = poly.fit_transform(sub_df)
+        feature_names = poly.get_feature_names_out(valid_cols)
+
+        df_transformed = df.copy()
+        new_cols = []
+        for i, name in enumerate(feature_names):
+            clean_name = name.replace(" ", "_x_").replace("^2", "_sq")
+            if clean_name not in df_transformed.columns:
+                df_transformed[clean_name] = poly_vals[:, i]
+                new_cols.append(clean_name)
+
+        info = {
+            "operation": "POLYNOMIAL_FEATURES",
+            "source_columns": valid_cols,
+            "degree": degree,
+            "interaction_only": interaction_only,
+            "created_columns": new_cols,
+            "n_new_features": len(new_cols),
+        }
+        return df_transformed, info

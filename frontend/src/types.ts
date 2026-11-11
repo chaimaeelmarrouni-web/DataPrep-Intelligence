@@ -267,9 +267,11 @@ export interface DataReadinessReport {
 }
 
 export interface SynthesizedDiagnosis {
+  axis_number?: number;
   id: string;
+  title?: string;
   category: string;
-  severity: "CRITICAL" | "WARNING" | "INFO";
+  severity: "CRITICAL" | "WARNING" | "INFO" | "CONFORME";
   feature: string;
   problem: string;
   numerical_evidence: string;
@@ -279,6 +281,7 @@ export interface SynthesizedDiagnosis {
   expected_impact: string;
   limitations: string;
   alternatives: Array<{ method: string; tradeoff: string }>;
+  action_tab?: string;
 }
 
 export interface LeakageFinding {
@@ -396,4 +399,114 @@ export interface CopilotResponse {
     target: string | null;
     health_score: number | string;
   };
+}
+
+export interface UnivariateAnalysisResult {
+  column: string;
+  dtype: string;
+  variable_type: "NUMERICAL" | "CATEGORICAL" | "BINARY" | "DATETIME";
+  total_count: number;
+  missing_count: number;
+  missing_pct: number;
+  unique_count: number;
+  unique_pct: number;
+  numerical_analysis?: {
+    mean: number;
+    std: number;
+    variance: number;
+    median: number;
+    min: number;
+    max: number;
+    q25: number;
+    q75: number;
+    iqr: number;
+    skewness: number;
+    kurtosis: number;
+    skewness_diagnostic: string;
+    tukey_outliers_count: number;
+    tukey_outliers_pct: number;
+    z_score_outliers_count: number;
+    z_score_outliers_pct: number;
+    histogram: Array<{ bin_start: number; bin_end: number; count: number }>;
+    kde: Array<{ x: number; density: number }>;
+    boxplot: {
+      min: number;
+      q25: number;
+      median: number;
+      q75: number;
+      max: number;
+      lower_fence: number;
+      upper_fence: number;
+      iqr: number;
+    };
+  };
+  categorical_analysis?: {
+    categories: Array<{ category: string; count: number; pct: number; cumulative_pct: number }>;
+    mode: string | null;
+    mode_count: number;
+    shannon_entropy: number;
+    normalized_diversity: number;
+    has_rare_categories: boolean;
+  };
+}
+
+export interface BivariateAnalysisResult {
+  col_a: string;
+  col_b: string;
+  is_target_relation: boolean;
+  valid_samples: number;
+  type_combination: string;
+  metric_type: string;
+  pearson?: { r: number; p_value: number; is_significant_5pct: boolean };
+  spearman?: { rho: number; p_value: number; is_significant_5pct: boolean };
+  trendline?: { slope: number; intercept: number; r_squared: number };
+  scatter_sample?: Array<{ x: number; y: number }>;
+  cramers_v?: number;
+  chi2?: { statistic: number; p_value: number; dof: number; is_significant_5pct: boolean };
+  anova?: { f_statistic: number; p_value: number; eta_squared: number; variance_explained_pct: number };
+  grouped_stats?: Array<{ category: string; count: number; mean: number; median: number; std: number; q25: number; q75: number }>;
+  scientific_interpretation?: string;
+}
+
+export interface MultivariateAnalysisResult {
+  numeric_columns: string[];
+  correlation_matrix?: {
+    method: string;
+    columns: string[];
+    values: number[][];
+  };
+  vif_analysis?: Array<{
+    feature: string;
+    vif: number;
+    r_squared_with_others: number;
+    status: "SAIN" | "MODÉRÉ" | "CRITIQUE";
+  }>;
+  pca?: {
+    n_components: number;
+    scree_plot: Array<{ component: string; explained_variance: number; cumulative_variance: number }>;
+    variance_pc1_pct: number;
+    variance_pc2_pct: number;
+    total_variance_2d_pct: number;
+    projection_2d: Array<{ pc1: number; pc2: number; target?: string }>;
+    loadings: Array<{ feature: string; pc1_loading: number; pc2_loading: number }>;
+  };
+}
+
+export interface FeatureImportanceAnalysisResult {
+  mode: "SUPERVISED" | "UNSUPERVISED";
+  target_column: string | null;
+  problem_type: string | null;
+  features: Array<{
+    feature: string;
+    variance: number;
+    mutual_info?: number;
+    relative_importance_pct?: number;
+    f_statistic?: number;
+    f_pvalue?: number;
+    chi2_statistic?: number | null;
+    target_correlation?: number | null;
+    status: string;
+    unique_count?: number;
+    missing_pct?: number;
+  }>;
 }

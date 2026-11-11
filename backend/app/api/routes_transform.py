@@ -12,6 +12,9 @@ from app.schemas.requests import (
     MathFeatureRequest,
     BinFeatureRequest,
     ExtractDatetimeRequest,
+    CyclicalEncodeRequest,
+    TargetEncodeRequest,
+    PolynomialFeaturesRequest,
 )
 
 router = APIRouter(prefix="/transform", tags=["Transformations"])
@@ -253,3 +256,92 @@ async def bin_feature(session_id: str, payload: BinFeatureRequest):
         description=desc
     )
     return {"message": "Feature binned.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/cyclical-encode")
+async def cyclical_encode(session_id: str, payload: CyclicalEncodeRequest):
+    """Encodes a periodic/cyclical feature into sine and cosine coordinates."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = TransformationEngine.cyclical_encode(
+            session.df_current,
+            column=payload.column,
+            period=payload.period,
+            drop_original=payload.drop_original
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Encodage cyclique sin/cos sur '{payload.column}' (période={payload.period}) -> {', '.join(info['created_columns'])}."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="CYCLICAL_ENCODE",
+        columns=[payload.column],
+        parameters=payload.model_dump(),
+        description=desc
+    )
+    return {"message": "Cyclical encoding applied.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/target-encode")
+async def target_encode(session_id: str, payload: TargetEncodeRequest):
+    """Applies out-of-fold target encoding with k-fold cross-fitting to prevent data leakage."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    target_col = payload.target_column or session.target_column
+    if not target_col:
+        raise HTTPException(
+            status_code=400,
+            detail="Une variable cible doit être spécifiée pour le Target Encoding."
+        )
+
+    try:
+        new_df, info = TransformationEngine.target_encode_kfold(
+            session.df_current,
+            column=payload.column,
+            target_column=target_col,
+            n_splits=payload.n_splits,
+            smoothing=payload.smoothing
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Target Encoding out-of-fold sur '{payload.column}' avec cible '{target_col}' (K-Fold={payload.n_splits}, lissage={payload.smoothing})."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="TARGET_ENCODE_KFOLD",
+        columns=[payload.column],
+        parameters=payload.model_dump(),
+        description=desc
+    )
+    return {"message": "Target encoding applied without leakage.", "details": info, "shape": list(new_df.shape)}
+
+@router.post("/{session_id}/polynomial-features")
+async def polynomial_features(session_id: str, payload: PolynomialFeaturesRequest):
+    """Generates degree-2 polynomial and interaction features with combinatorial protection."""
+    session = session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    try:
+        new_df, info = TransformationEngine.create_polynomial_features(
+            session.df_current,
+            columns=payload.columns,
+            degree=payload.degree,
+            interaction_only=payload.interaction_only
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    desc = f"Création de {info['n_new_features']} features polynomiales (degré {payload.degree}) sur : {', '.join(payload.columns)}."
+    session.commit_transformation(
+        new_df=new_df,
+        operation="POLYNOMIAL_FEATURES",
+        columns=payload.columns,
+        parameters=payload.model_dump(),
+        description=desc
+    )
+    return {"message": "Polynomial features created.", "details": info, "shape": list(new_df.shape)}

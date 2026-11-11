@@ -269,3 +269,4 @@ export const ReadinessGauge3D: React.FC<ReadinessGauge3DProps> = ({
     </div>
   );
 };
+

@@ -40,6 +40,7 @@ import { DataTensorCenterpiece } from "./components/DataTensorCenterpiece";
 import { ReadinessGauge3D } from "./components/ReadinessGauge3D";
 import { LearningParadigmLab } from "./components/LearningParadigmLab";
 import { IntelligenceDiagnosticsLab } from "./components/IntelligenceDiagnosticsLab";
+import { AdvancedFeatureAnalysisStudio } from "./components/AdvancedFeatureAnalysisStudio";
 import { PipelineBuilderLab } from "./components/PipelineBuilderLab";
 import { LeakageGuardianLab } from "./components/LeakageGuardianLab";
 import { WhatIfExperimentLab } from "./components/WhatIfExperimentLab";
@@ -973,176 +974,45 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB 3: FEATURE ANALYSIS & VISUALIZATIONS */}
-          {activeTab === "features" && (
+          {/* TAB 3: ADVANCED SCIENTIFIC FEATURE ANALYSIS STUDIO */}
+          {activeTab === "features" && sessionId && (
             <div className="space-y-6">
-              {/* Feature selector */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 mr-2">Sélectionner une variable :</span>
-                {columns.map((col) => {
-                  const isSelected = selectedFeature === col;
-                  const stype = classifications[col]?.semantic_type || "";
-                  return (
-                    <button
-                      key={col}
-                      onClick={() => setSelectedFeature(col)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition flex items-center gap-1.5 ${
-                        isSelected
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span>{col}</span>
-                      <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${isSelected ? "bg-blue-700 text-blue-100" : "bg-slate-100 text-slate-500"}`}>
-                        {stype.split("_")[0]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Feature Details */}
-              {selectedFeature && colProfiles[selectedFeature] && (
-                <div className="space-y-6">
-                  {/* Header card with Type Override selector */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-bold text-slate-900">{selectedFeature}</h3>
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-600">
-                          {colProfiles[selectedFeature].dtype}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {classifications[selectedFeature]?.rationale}
-                      </p>
-                    </div>
-
-                    {/* Semantic Type Override Dropdown */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500 font-medium">Type Sémantique :</span>
-                      <select
-                        value={classifications[selectedFeature]?.semantic_type || ""}
-                        onChange={(e) => handleTypeOverride(selectedFeature, e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 shadow-sm focus:border-blue-500 focus:outline-none"
-                      >
-                        <option value="NUMERICAL_CONTINUOUS">Numérique Continue</option>
-                        <option value="NUMERICAL_DISCRETE">Numérique Discrète</option>
-                        <option value="CATEGORICAL_NOMINAL">Catégorielle Nominale</option>
-                        <option value="CATEGORICAL_ORDINAL">Catégorielle Ordinale</option>
-                        <option value="BINARY">Binaire</option>
-                        <option value="BOOLEAN">Booléenne</option>
-                        <option value="DATETIME">Date / Heure</option>
-                        <option value="IDENTIFIER">Identifiant / Clé</option>
-                        <option value="TEXT_FREE">Texte Libre</option>
-                        <option value="CONSTANT">Constante</option>
-                      </select>
-                    </div>
+              {/* Type Override Toolbar */}
+              {selectedFeature && classifications[selectedFeature] && (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">Modifier le type sémantique de '{selectedFeature}' :</span>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono text-cyan-300 border border-slate-700">
+                      {classifications[selectedFeature]?.semantic_type}
+                    </span>
                   </div>
-
-                  {/* Numerical Feature Charts & Metrics */}
-                  {colProfiles[selectedFeature].numerical_stats ? (
-                    <div className="space-y-4">
-                      {/* Metric cards */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Moyenne</span>
-                          <div className="text-base font-bold text-slate-800">
-                            {colProfiles[selectedFeature].numerical_stats?.mean}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Médiane</span>
-                          <div className="text-base font-bold text-blue-600">
-                            {colProfiles[selectedFeature].numerical_stats?.median}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Écart-Type (std)</span>
-                          <div className="text-base font-bold text-slate-800">
-                            {colProfiles[selectedFeature].numerical_stats?.std}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">IQR (Q3 - Q1)</span>
-                          <div className="text-base font-bold text-slate-800">
-                            {colProfiles[selectedFeature].numerical_stats?.iqr}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Skewness (Asymétrie)</span>
-                          <div className={`text-base font-bold ${
-                            Math.abs(colProfiles[selectedFeature].numerical_stats?.skewness || 0) > 1.0 ? "text-amber-600" : "text-emerald-600"
-                          }`}>
-                            {colProfiles[selectedFeature].numerical_stats?.skewness}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Outliers (IQR)</span>
-                          <div className="text-base font-bold text-rose-600">
-                            {colProfiles[selectedFeature].numerical_stats?.iqr_outliers_count}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Interactive Visualizations */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <HistogramChart
-                          data={colProfiles[selectedFeature].histogram || []}
-                          columnName={selectedFeature}
-                        />
-                        {colProfiles[selectedFeature].boxplot && (
-                          <BoxplotChart
-                            stats={colProfiles[selectedFeature].boxplot!}
-                            columnName={selectedFeature}
-                          />
-                        )}
-                      </div>
-
-                      {/* Educational Alert */}
-                      <PedagogicalAlert
-                        title="Comprendre l'Asymétrie (Skewness) & l'Écart Interquartile (IQR)"
-                        concept="Distribution Statistique & Robuste vs Non-Robuste"
-                        explanation="La moyenne et l'écart-type sont fortement altérés par les valeurs aberrantes. Quand la distribution est asymétrique (|skewness| > 1), la médiane et l'IQR (Q75 - Q25) fournissent un résumé statistique beaucoup plus fidèle et résistant."
-                        mathFormula="\text{Skewness} = \frac{E[(X - \mu)^3]}{\sigma^3} \quad | \quad \text{IQR} = Q_3 - Q_1"
-                        recommendationTip="Si skewness > 1 et valeurs positives, appliquez une transformation log1p ou un RobustScaler dans l'onglet Transformations."
-                      />
-                    </div>
-                  ) : (
-                    /* Categorical Feature Bar Chart */
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Valeurs Uniques</span>
-                          <div className="text-base font-bold text-slate-800">{colProfiles[selectedFeature].unique_count}</div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Valeurs Manquantes</span>
-                          <div className="text-base font-bold text-slate-800">{colProfiles[selectedFeature].missing_count} ({colProfiles[selectedFeature].missing_pct}%)</div>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">Modalité la plus fréquente</span>
-                          <div className="text-base font-bold text-blue-600 truncate">{colProfiles[selectedFeature].most_frequent || "N/A"}</div>
-                        </div>
-                      </div>
-
-                      {colProfiles[selectedFeature].categorical_distribution && (
-                        <CategoricalBarsChart
-                          data={colProfiles[selectedFeature].categorical_distribution!}
-                          columnName={selectedFeature}
-                        />
-                      )}
-                    </div>
-                  )}
-
-                  {/* Correlation Heatmap */}
-                  {correlations && correlations.columns?.length > 1 && (
-                    <div className="mt-8 pt-4 border-t border-slate-200">
-                      <CorrelationHeatmap correlations={correlations} />
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={classifications[selectedFeature]?.semantic_type || ""}
+                      onChange={(e) => handleTypeOverride(selectedFeature, e.target.value)}
+                      className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-cyan-300 focus:border-cyan-500 focus:outline-none"
+                    >
+                      <option value="NUMERICAL_CONTINUOUS">Numérique Continue</option>
+                      <option value="NUMERICAL_DISCRETE">Numérique Discrète</option>
+                      <option value="CATEGORICAL_NOMINAL">Catégorielle Nominale</option>
+                      <option value="CATEGORICAL_ORDINAL">Catégorielle Ordinale</option>
+                      <option value="BINARY">Binaire</option>
+                      <option value="BOOLEAN">Booléenne</option>
+                      <option value="DATETIME">Date / Heure</option>
+                      <option value="IDENTIFIER">Identifiant / Clé</option>
+                      <option value="TEXT_FREE">Texte Libre</option>
+                      <option value="CONSTANT">Constante</option>
+                    </select>
+                  </div>
                 </div>
               )}
+
+              <AdvancedFeatureAnalysisStudio
+                sessionId={sessionId}
+                columns={columns}
+                targetColumn={targetColumn || learningParadigm?.recommended_target || null}
+                onNavigateToTab={(tabId) => setActiveTab(tabId)}
+              />
             </div>
           )}
 
@@ -2038,7 +1908,10 @@ export default function App() {
 
           {/* TAB: INTELLIGENCE DIAGNOSTICS LAB */}
           {activeTab === "diagnostics" && sessionId && (
-            <IntelligenceDiagnosticsLab sessionId={sessionId} />
+            <IntelligenceDiagnosticsLab
+              sessionId={sessionId}
+              onNavigateToTab={(tabId) => setActiveTab(tabId)}
+            />
           )}
 
           {/* TAB: FEATURE STUDIO & SELECTION */}

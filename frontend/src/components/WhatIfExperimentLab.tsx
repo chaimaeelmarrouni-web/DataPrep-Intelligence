@@ -227,3 +227,4 @@ export const WhatIfExperimentLab: React.FC<WhatIfExperimentLabProps> = ({
     </div>
   );
 };
+
