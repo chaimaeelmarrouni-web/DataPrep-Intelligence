@@ -27,6 +27,7 @@ class DataReadinessEngine:
         cls,
         df: pd.DataFrame,
         target_column: Optional[str] = None,
+        recommended_target: Optional[str] = None,
         learning_paradigm: Optional[str] = None,
         classifications: Optional[Dict[str, Dict[str, Any]]] = None
     ) -> Dict[str, Any]:
@@ -44,6 +45,12 @@ class DataReadinessEngine:
         total_cells = n_rows * n_cols
         deductions: List[Dict[str, Any]] = []
         prescriptions: List[str] = []
+
+        # Effective target separation: selected vs recommended
+        effective_target = target_column if (target_column and target_column in df.columns) else None
+        has_user_selected_target = effective_target is not None
+        rec_target = recommended_target if (recommended_target and recommended_target in df.columns) else None
+        target_for_analysis = effective_target or rec_target
 
         # -----------------------------------------------------------------
         # 1. Completeness (Max deduction: 25 pts)
@@ -171,23 +178,52 @@ class DataReadinessEngine:
         feature_quality_score = max(0.0, round(15.0 - feature_quality_penalty, 1))
 
         # -----------------------------------------------------------------
-        # 5. Type Consistency & Encodings (Max deduction: 15 pts)
+        # 5. Type Consistency & Cardinality (Max deduction: 15 pts)
         # -----------------------------------------------------------------
         type_penalty = 0.0
-        unencoded_categoricals = [
-            c for c in df.columns
-            if not pd.api.types.is_numeric_dtype(df[c]) and c != target_column
-        ]
-        if unencoded_categoricals:
-            pen = min(15.0, len(unencoded_categoricals) * 2.5)
+        mixed_type_cols = []
+        high_cardinality_text_cols = []
+
+        for col in df.columns:
+            if col == target_for_analysis:
+                continue
+            s = df[col].dropna()
+            if len(s) == 0:
+                continue
+
+            # Check mixed types within non-null values
+            non_null_types = {type(v).__name__ for v in s.iloc[:500]}
+            if len(non_null_types) > 1:
+                # E.g. int + str, float + str
+                mixed_type_cols.append(col)
+
+            # Check ultra-high cardinality unencoded text (potential keys or raw unstructured text)
+            if not pd.api.types.is_numeric_dtype(df[col]):
+                n_uniq = s.nunique()
+                if n_uniq >= n_rows * 0.85 and n_rows > 30:
+                    high_cardinality_text_cols.append(col)
+
+        if mixed_type_cols:
+            pen = min(8.0, len(mixed_type_cols) * 3.0)
             type_penalty += pen
             deductions.append({
-                "component": "ENCODAGE_TYPES",
+                "component": "COHÉRENCE_TYPES",
                 "penalty": pen,
-                "reason": f"{len(unencoded_categoricals)} colonne(s) catégorielle(s) non encodées pour les modèles ML : {', '.join(unencoded_categoricals[:3])}.",
-                "formula": "min(15.0, len(unencoded) * 2.5)",
+                "reason": f"Types de données mixtes détectés dans {len(mixed_type_cols)} colonne(s) : {', '.join(mixed_type_cols)}.",
+                "formula": "min(8.0, len(mixed_type_cols) * 3.0)",
             })
-            prescriptions.append("Encoder les variables qualitatives (One-Hot ou Ordinal Encoding).")
+            prescriptions.append(f"Harmoniser les types hétérogènes dans : {', '.join(mixed_type_cols)}.")
+
+        if high_cardinality_text_cols:
+            pen = min(7.0, len(high_cardinality_text_cols) * 2.5)
+            type_penalty += pen
+            deductions.append({
+                "component": "CARDINALITÉ_TEXTE",
+                "penalty": pen,
+                "reason": f"{len(high_cardinality_text_cols)} variable(s) textuelle(s) à cardinalité quasi-totale (>85% uniques) : {', '.join(high_cardinality_text_cols[:3])}.",
+                "formula": "min(7.0, len(high_cardinality) * 2.5)",
+            })
+            prescriptions.append(f"Exclure ou transformer les identifiants techniques : {', '.join(high_cardinality_text_cols[:2])}.")
 
         type_score = max(0.0, round(15.0 - type_penalty, 1))
 
@@ -198,25 +234,36 @@ class DataReadinessEngine:
         is_unsupervised = learning_paradigm and "UNSUPERVISED" in learning_paradigm.upper()
 
         if not is_unsupervised:
-            if not target_column:
-                paradigm_penalty += 10.0
+            if not target_for_analysis:
+                paradigm_penalty += 8.0
                 deductions.append({
                     "component": "PRÉPARATION_PARADIGME",
-                    "penalty": 10.0,
-                    "reason": "Aucune variable cible (target) n'a été désignée pour le mode supervisé.",
-                    "formula": "10.0 (Cible manquante)",
+                    "penalty": 8.0,
+                    "reason": "Aucune variable cible (target) n'a été détectée ou sélectionnée pour le mode supervisé.",
+                    "formula": "8.0 (Cible indéterminée)",
                 })
-                prescriptions.append("Sélectionner la variable cible dans l'onglet Paradigme d'Apprentissage.")
-            elif target_column in df.columns:
-                tgt_series = df[target_column]
-                tgt_na = int(tgt_series.isna().sum())
-                if tgt_na > 0:
-                    paradigm_penalty += 8.0
+                prescriptions.append("Sélectionner la variable cible dans le Cockpit ou l'onglet Paradigme.")
+            else:
+                if not has_user_selected_target and rec_target:
+                    # Target is recommended algorithmically but not yet explicitly confirmed
+                    paradigm_penalty += 2.0
                     deductions.append({
                         "component": "PRÉPARATION_PARADIGME",
-                        "penalty": 8.0,
-                        "reason": f"La variable cible contient {tgt_na} valeurs manquantes.",
-                        "formula": "8.0 (Labels manquants)",
+                        "penalty": 2.0,
+                        "reason": f"Cible recommandée '{rec_target}' en attente de confirmation explicite par l'utilisateur.",
+                        "formula": "2.0 (Cible suggérée non validée)",
+                    })
+                    prescriptions.append(f"Confirmer '{rec_target}' comme cible supervisée.")
+
+                tgt_series = df[target_for_analysis]
+                tgt_na = int(tgt_series.isna().sum())
+                if tgt_na > 0:
+                    paradigm_penalty += min(6.0, round(tgt_na * 1.5, 1))
+                    deductions.append({
+                        "component": "PRÉPARATION_PARADIGME",
+                        "penalty": min(6.0, round(tgt_na * 1.5, 1)),
+                        "reason": f"La variable cible '{target_for_analysis}' contient {tgt_na} valeur(s) manquante(s).",
+                        "formula": "min(6.0, tgt_missing * 1.5)",
                     })
                     prescriptions.append("Supprimer les lignes avec label manquant avant l'entraînement.")
 
@@ -224,15 +271,15 @@ class DataReadinessEngine:
                 if not pd.api.types.is_float_dtype(tgt_series) or tgt_series.nunique() <= 10:
                     counts = tgt_series.dropna().value_counts()
                     if len(counts) >= 2:
-                        ratio = float(counts.iloc[0] / counts.iloc[-1])
+                        ratio = float(counts.iloc[0] / max(1, counts.iloc[-1]))
                         if ratio > 3.0:
-                            pen = min(5.0, round((ratio - 1.0) * 0.5, 1))
+                            pen = min(5.0, round((ratio - 1.0) * 0.4, 1))
                             paradigm_penalty += pen
                             deductions.append({
                                 "component": "PRÉPARATION_PARADIGME",
                                 "penalty": pen,
-                                "reason": f"Déséquilibre de classes marqué ({ratio:.1f}:1).",
-                                "formula": "min(5.0, (imbalance_ratio - 1) * 0.5)",
+                                "reason": f"Déséquilibre de classes marqué ({ratio:.1f}:1) sur '{target_for_analysis}'.",
+                                "formula": "min(5.0, (imbalance_ratio - 1) * 0.4)",
                             })
                             prescriptions.append("Appliquer SMOTE ou ROS dans le Data Balancing Lab après découpage.")
 

@@ -94,6 +94,24 @@ class SessionState:
             }
         ]
 
+    def invalidate_ml_state(self, reason: str = "Jeu de données modifié"):
+        """Invalidates ML split data and downstream preprocessors/resampling when df_current changes."""
+        if self.ml_split_data is not None:
+            self.ml_split_data = None
+            self.ml_meta["has_split"] = False
+            self.ml_meta["split_invalidated"] = True
+            self.ml_meta["last_split_invalidated_reason"] = reason
+            # Clear downstream artifacts in ml_meta such as balancing/resampling/pipeline
+            for key in ["balancing", "resampled_info", "preprocessor", "pipeline_steps", "split_config"]:
+                self.ml_meta.pop(key, None)
+            self.log_event(
+                operation="INVALIDATE_ML_SPLIT",
+                columns=[],
+                parameters={"reason": reason},
+                description=f"Invalidation automatique des partitions ML (X_train/X_test) : {reason}.",
+                status="AVERTISSEMENT"
+            )
+
     def commit_transformation(
         self,
         new_df: pd.DataFrame,
@@ -112,6 +130,24 @@ class SessionState:
         # Clear redo stack upon new transformation
         self.history_redo.clear()
         
+        # Invalidate any ML split data because data rows/columns have changed
+        self.invalidate_ml_state(reason=f"Mutation des données ({operation}: {description})")
+        
+        # Check target column persistence
+        if self.target_column and self.target_column not in new_df.columns:
+            lost_target = self.target_column
+            self.target_column = None
+            if self.learning_paradigm.get("target_column") == lost_target:
+                self.learning_paradigm["target_column"] = None
+                self.learning_paradigm["user_confirmed"] = False
+            self.log_event(
+                operation="TARGET_COLUMN_DROPPED",
+                columns=[lost_target],
+                parameters={},
+                description=f"La colonne cible '{lost_target}' a été supprimée ou renommée ; configuration cible réinitialisée.",
+                status="AVERTISSEMENT"
+            )
+
         # Audit entry
         entry = TransformationEntry(
             operation=operation,
@@ -156,13 +192,13 @@ class SessionState:
         if not self.history_undo:
             return False
         
+        self.invalidate_ml_state(reason="Annulation (Undo) de la dernière opération")
         self.history_redo.append(self.df_current.copy(deep=True))
         self.df_current = self.history_undo.pop()
         
         # Mark rollback in audit log if possible
         if self.audit_log:
-            last = self.audit_log.pop()
-            # Optionally note the undo
+            self.audit_log.pop()
         return True
 
     def redo(self) -> bool:
@@ -170,6 +206,7 @@ class SessionState:
         if not self.history_redo:
             return False
             
+        self.invalidate_ml_state(reason="Rétablissement (Redo) de l'opération")
         self.history_undo.append(self.df_current.copy(deep=True))
         self.df_current = self.history_redo.pop()
         return True
@@ -201,6 +238,7 @@ class SessionState:
         """Restores the dataset state to a previously saved checkpoint version."""
         for v in self.dataset_versions:
             if v["version"] == version_id:
+                self.invalidate_ml_state(reason=f"Restauration du point de contrôle {version_id} ('{v['label']}')")
                 self.history_undo.append(self.df_current.copy(deep=True))
                 self.df_current = v["df_snapshot"].copy(deep=True)
                 self.log_event(
@@ -229,6 +267,7 @@ class SessionState:
 
     def reset_to_raw(self):
         """Resets the dataset to the original imported data."""
+        self.invalidate_ml_state(reason="Réinitialisation aux données brutes originales")
         self.history_undo.append(self.df_current.copy(deep=True))
         self.history_redo.clear()
         self.df_current = self.df_raw.copy(deep=True)

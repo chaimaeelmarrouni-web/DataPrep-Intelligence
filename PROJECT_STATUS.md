@@ -14,50 +14,59 @@
 | **Theme / Design** | Unified Obsidian Midnight Cyber-HUD (100% components unified) |
 | **Frontend Stack** | React 18 + TypeScript 5.6 + Vite 5.4 + Tailwind CSS 3.4 + Lucide Icons |
 | **Backend Stack** | Python 3.14 + FastAPI + Uvicorn + Pandas + NumPy + Scikit-Learn + SciPy + OpenPyXL |
-| **Test Coverage** | 68 Passed Unit & Integration Tests (0 Failures) |
+| **Test Coverage** | 92 Passed Unit & Integration Tests (0 Failures) |
 | **Governance Compliance** | 100% Conforme TP Académique & Traçabilité Excel 6-Feuilles |
+| **Leakage Audit** | 11-Axis Architectural Guardian (5 Strict Status Semantics) |
+| **Navigation Architecture** | 7-Section Hierarchical Navigation (Compact Sidebar + Section Hub & Internal Sub-Tabs) |
+| **Stale State Management** | Centralized Automatic ML Split Invalidation on Data Mutation |
 | **Benchmark Dataset** | Dataset_Fraude_Bancaire_complete.csv (500 rows × 14 cols, 1-click load) |
-| **Last Updated** | 2026-11-11 |
+| **Last Updated** | 2026-12-01 |
 
 ---
 
-## 🏛 5-Pillar Navigation Architecture
+## 🏛 7-Section Hierarchical Navigation Architecture
 
-The platform is structured into 5 cohesive engineering pillars containing 19 specialized modules:
+The platform navigation has been completely reorganized into 7 high-level, compact sections in the sidebar. Clicking a main section opens a dedicated Section Page featuring an interactive Hub (feature cards with descriptions) and a sleek secondary sub-navigation bar for instant tab switching:
 
 ```
-DataPrep Intelligence Cockpit
-├── PILLAR 1: VUE D'ENSEMBLE & MONITORING
-│   ├── [3D LIVE] Cockpit 3D & Tensor (DataTensorCenterpiece + ReadinessGauge3D)
-│   └── Import Universel (CSV auto-sniff, Excel multi-sheet, JSON/JSONL)
+DataPrep Intelligence Navigation Architecture
+├── 1. Tableau de bord
+│   ├── [3D LIVE] Tableau de bord & Tenseur 3D (Cockpit central 3D, Readiness Score, 6 piliers)
+│   └── Import Universel (CSV auto-sniff, Excel multi-sheet, JSON/JSONL, Parquet, Démo bancaire)
 │
-├── PILLAR 2: INTELLIGENCE DES DONNÉES
+├── 2. Intelligence des données
 │   ├── Profilage Global & Métriques Statistiques
-│   ├── Analyse Univariée & Multivariée des Features
-│   ├── Qualité des Données & Diagnostic d'Anomalies
-│   ├── [IA CORE] Learning Paradigm Lab (Supervised vs Unsupervised, Scoring Multi-Critères)
-│   ├── [8 AXES] Diagnostic Décisionnel (Recommandations synthétisées formelles)
-│   └── Recommandations Granulaires par Feature
+│   ├── Analyse des variables (Distributions, Corrélations, Boxplots)
+│   ├── Qualité & Diagnostics (Détection des problèmes de qualité)
+│   ├── [IA CORE] Paradigme d'apprentissage (Learning Paradigm Lab)
+│   ├── [8 AXES] Diagnostic décisionnel (Moteur heuristique formel)
+│   └── Recommandations des variables
 │
-├── PILLAR 3: PRÉPARATION & FEATURE STUDIO
-│   ├── Nettoyage & Imputation (Moyenne, Médiane, Mode, KNN, Winsorisation, Déduplication)
-│   ├── Transformations Classiques & Scalers (Standard, MinMax, Robust, Log1p, OHE, Ordinal)
-│   ├── [STUDIO] Feature Studio & Sélection (Yeo-Johnson, Box-Cox, Math Ratios, Binning, MI/Var/Corr)
-│   ├── Partitionnement ML (Train/Test Split strict sans fuite avec stratification)
-│   └── [SMOTE] Data Balancing Lab (ROS, RUS, SMOTE natif avec k-clamping et exclusion de soi)
+├── 3. Préparation & Feature Studio
+│   ├── Nettoyage & Imputation (Moyenne, Médiane, Mode, KNN, Déduplication)
+│   ├── Transformations & Scalers (Standard, Robust, MinMax, Log1p + Encoding Studio 9 méthodes)
+│   ├── [STUDIO] Studio des variables & Sélection (Yeo-Johnson, Box-Cox, Math Ratios, Binning, MI/Var/Corr)
+│   ├── Partitionnement Train/Test (Split strict sans fuite avec stratification)
+│   └── [SMOTE & SMOTENC] Laboratoire de rééquilibrage (ROS, RUS, SMOTE, SMOTENC)
 │
-├── PILLAR 4: EXPÉRIMENTATIONS & PIPELINES
-│   ├── [BENCHMARK] What-If Experiment Lab (Comparatif empirique Imputation & Scalers en direct)
-│   ├── [CODE GEN] Smart Pipeline Builder (DAG checklist + Scikit-Learn script reproductible)
-│   └── [v0→vN] Traçabilité & Snapshots (Checkpoints avec rollback instantané)
+├── 4. Workflow & Validation ML
+│   ├── [SÉCURITÉ] Data Leakage Guardian (Surveillance stricte anti-fuite à 11 axes)
+│   ├── Validation ML-Ready (Matrice d'éligibilité pour les algorithmes ML)
+│   └── [CODE GEN] Générateur de Pipeline (Scikit-Learn Pipeline / ColumnTransformer exportable)
 │
-└── PILLAR 5: VALIDATION, AUDIT & IA
-    ├── [SÉCURITÉ] Data Leakage Guardian (Audit de sécurité à 6 points d'étanchéité)
-    ├── Comparateur Dynamique Avant / Après
-    ├── Journal d'Audit & Reproductibilité
-    ├── Validation ML-Ready (Checklist bloquante / d'avertissement)
+├── 5. Expérimentation & What-If
+│   ├── [BENCHMARK] Expérimentations What-If (Simulations interactives d'hypothèses de préparation)
+│   ├── Comparateur Avant / Après (Deltas et visualisations comparatives)
+│   └── [IA] Copilote IA Data Scientist (Assistant conversationnel spécialisé)
+│
+├── 6. Audit & Traçabilité
+│   ├── Piste d'audit & Traçabilité (Journal complet et horodaté des transformations)
+│   └── [v0→vN] Points de contrôle & Restauration (Version Tracker avec rollback instantané)
+│
+└── 7. Export & Rapports
+    └── Export & Rapports (Téléchargement des données nettoyées CSV/Excel/Parquet, rapport Excel 6 feuilles)
     ├── [EXCEL TP] Moteur d'Export (CSV, XLSX, JSON, ML Split ZIP, Rapport Excel 6-Feuilles)
-    └── [HYBRID AI] AI Data Scientist Copilot (Moteur hybride déterministe + LLM privacy-safe)
+    └── [HYBRID AI] AI Data Scientist Copilot (Moteur hybride déterministe transparent + LLM privacy-safe)
 ```
 
 ---

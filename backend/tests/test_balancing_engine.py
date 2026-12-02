@@ -521,3 +521,226 @@ def test_smote_self_exclusion_comprehensive_multiple_duplicate_groups():
     assert (y_res == 1).sum() == 20
     assert len(X_res) == 40
 
+
+# -------------------------------------------------------------------------
+# 11. SMOTENC (Nominal and Continuous) Specialized Tests
+# -------------------------------------------------------------------------
+
+def test_smotenc_mixed_dataset_correctness():
+    """
+    Validates that SMOTENC correctly handles mixed datasets (numerical + categorical),
+    generates valid interpolated values for continuous features and valid categories
+    from the nearest neighbors mode for nominal features.
+    """
+    rng = np.random.RandomState(42)
+    n_maj = 40
+    n_min = 8
+
+    # Create mixed dataframe
+    X = pd.DataFrame({
+        "num_continuous": np.concatenate([rng.normal(10.0, 2.0, n_maj), rng.normal(50.0, 2.0, n_min)]),
+        "num_int": np.concatenate([rng.randint(1, 10, n_maj), rng.randint(20, 30, n_min)]),
+        "cat_color": ["rouge"] * (n_maj // 2) + ["bleu"] * (n_maj // 2) + ["vert"] * 4 + ["jaune"] * 4,
+        "cat_grade": ["A", "B"] * (n_maj // 2) + ["C", "D"] * (n_min // 2),
+    })
+    y = pd.Series([0] * n_maj + [1] * n_min)
+
+    X_res, y_res, meta = BalancingEngine.smote_nc(
+        X,
+        y,
+        categorical_features=["cat_color", "cat_grade"],
+        sampling_strategy=1.0,
+        k_neighbors=3,
+        random_state=42
+    )
+
+    # 1. Output shapes and type
+    assert isinstance(X_res, pd.DataFrame)
+    assert isinstance(y_res, pd.Series)
+    assert len(X_res) == 80  # 40 maj + 40 balanced min
+    assert (y_res == 0).sum() == 40
+    assert (y_res == 1).sum() == 40
+
+    # 2. Columns preserved
+    assert list(X_res.columns) == list(X.columns)
+
+    # 3. Categorical values in synthetic minority samples must come from valid minority categories
+    synthetic_X = X_res.iloc[len(X):]
+    assert synthetic_X["cat_color"].isin(["vert", "jaune"]).all()
+    assert synthetic_X["cat_grade"].isin(["C", "D"]).all()
+
+    # 4. Continuous values must be within valid range
+    assert synthetic_X["num_continuous"].min() >= 40.0
+    assert synthetic_X["num_continuous"].max() <= 60.0
+
+    # 5. Metadata verification
+    assert meta["method"] == "SMOTENC"
+    assert meta["categorical_features"] == ["cat_color", "cat_grade"]
+    assert meta["k_neighbors_effective"] == 3
+
+
+def test_smotenc_no_categorical_features_rejection():
+    """Validates that SMOTENC rejects calls with missing or empty categorical_features."""
+    X = pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0] * 5, "b": [10.0, 20.0, 30.0, 40.0] * 5})
+    y = pd.Series([0] * 15 + [1] * 5)
+
+    with pytest.raises(ValueError, match="au moins une variable catégorielle"):
+        BalancingEngine.smote_nc(X, y, categorical_features=[], random_state=42)
+
+    with pytest.raises(ValueError, match="au moins une variable catégorielle"):
+        BalancingEngine.smote_nc(X, y, categorical_features=None, random_state=42)
+
+
+def test_smotenc_all_categorical_no_continuous_rejection():
+    """Validates that SMOTENC rejects datasets where all columns are categorical (no continuous features)."""
+    X = pd.DataFrame({
+        "cat1": ["A", "B", "A", "B"] * 5,
+        "cat2": ["X", "Y", "X", "Y"] * 5
+    })
+    y = pd.Series([0] * 15 + [1] * 5)
+
+    with pytest.raises(ValueError, match="au moins une variable numérique continue"):
+        BalancingEngine.smote_nc(X, y, categorical_features=["cat1", "cat2"], random_state=42)
+
+
+def test_smotenc_nan_in_features_rejection():
+    """Validates that SMOTENC rejects datasets with NaN values in X."""
+    X = pd.DataFrame({
+        "num": [1.0, 2.0, np.nan, 4.0] * 5,
+        "cat": ["A", "B", "C", "D"] * 5
+    })
+    y = pd.Series([0] * 15 + [1] * 5)
+
+    with pytest.raises(ValueError, match="valeurs manquantes"):
+        BalancingEngine.smote_nc(X, y, categorical_features=["cat"], random_state=42)
+
+
+def test_smotenc_minority_too_few_rejection():
+    """Validates that SMOTENC rejects cases where the minority class has fewer than 2 samples."""
+    X = pd.DataFrame({
+        "num": [1.0, 2.0, 3.0, 4.0, 5.0],
+        "cat": ["A", "B", "A", "B", "A"]
+    })
+    y = pd.Series([0, 0, 0, 0, 1])  # Only 1 sample in class 1
+
+    with pytest.raises(ValueError, match="au moins 2 observations"):
+        BalancingEngine.smote_nc(X, y, categorical_features=["cat"], random_state=42)
+
+
+def test_smotenc_dynamic_k_neighbors_clamping():
+    """
+    Validates that when requested k_neighbors exceeds minority class count - 1,
+    the engine dynamically clamps k_neighbors without failing.
+    """
+    X = pd.DataFrame({
+        "num": [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 50.0, 51.0, 52.0],
+        "cat": ["X", "Y", "X", "Y", "X", "Y", "M", "M", "M"]
+    })
+    y = pd.Series([0, 0, 0, 0, 0, 0, 1, 1, 1])  # N_min = 3 observations
+
+    # User asks for k_neighbors=10, which exceeds N_min-1 (2)
+    X_res, y_res, meta = BalancingEngine.smote_nc(
+        X,
+        y,
+        categorical_features=["cat"],
+        sampling_strategy=1.0,
+        k_neighbors=10,
+        random_state=42
+    )
+    assert meta["k_neighbors_requested"] == 10
+    assert meta["k_neighbors_effective"] == 2
+    assert (y_res == 1).sum() == 6
+    assert len(X_res) == 12
+
+
+def test_smotenc_api_flow_and_zero_data_leakage():
+    """
+    Full end-to-end integration test of SMOTENC via FastAPI routes:
+    1. Upload / create session with mixed dataset.
+    2. Split dataset (Train/Test).
+    3. Check /balancing/{session_id}/status returns ready_for_smotenc and categorical_columns.
+    4. Call /balancing/{session_id}/preview with SMOTENC.
+    5. Call /balancing/{session_id}/apply with SMOTENC.
+    6. Verify Zero Data Leakage: X_test and y_test are 100% strictly unchanged.
+    """
+    rng = np.random.RandomState(42)
+    n_total = 60
+    # 50 class 0, 10 class 1
+    df = pd.DataFrame({
+        "amount": rng.uniform(10.0, 500.0, n_total),
+        "age": rng.randint(18, 70, n_total),
+        "city": ["Paris", "Lyon", "Marseille", "Bordeaux"] * (n_total // 4),
+        "category": ["Retail", "Food", "Travel"] * (n_total // 3),
+        "target": [0] * 50 + [1] * 10
+    })
+
+    session = session_manager.create_session("test_mixed_smotenc.csv", df)
+    session_id = session.session_id
+
+    # Split: 80% train, 20% test (stratified)
+    split_res = client.post(
+        f"/api/v1/ml-prep/{session_id}/split",
+        json={"target_column": "target", "test_size": 0.2, "stratify": True, "random_state": 42}
+    )
+    assert split_res.status_code == 200
+
+    # Save snapshot of Test partition
+    X_test_before = session.ml_split_data["X_test"].copy(deep=True)
+    y_test_before = session.ml_split_data["y_test"].copy(deep=True)
+
+    # 1. Check status
+    status_res = client.get(f"/api/v1/balancing/{session_id}/status")
+    assert status_res.status_code == 200
+    status_data = status_res.json()
+    assert status_data["has_split"] is True
+    assert status_data["ready_for_smotenc"] is True
+    assert "city" in status_data["categorical_columns"]
+    assert "category" in status_data["categorical_columns"]
+
+    # 2. Preview SMOTENC
+    prev_res = client.post(
+        f"/api/v1/balancing/{session_id}/preview",
+        json={
+            "method": "SMOTENC",
+            "sampling_strategy": 1.0,
+            "k_neighbors": 5,
+            "categorical_features": ["city", "category"]
+        }
+    )
+    assert prev_res.status_code == 200
+    prev_data = prev_res.json()
+    assert prev_data["method"] == "SMOTENC"
+    assert prev_data["can_apply"] is True
+    assert prev_data["simulated_distribution"]["imbalance_ratio"] == 1.0
+
+    # 3. Apply SMOTENC
+    apply_res = client.post(
+        f"/api/v1/balancing/{session_id}/apply",
+        json={
+            "method": "SMOTENC",
+            "sampling_strategy": 1.0,
+            "k_neighbors": 5,
+            "random_state": 42,
+            "categorical_features": ["city", "category"]
+        }
+    )
+    assert apply_res.status_code == 200
+    apply_data = apply_res.json()
+    assert apply_data["method"] == "SMOTENC"
+    assert apply_data["leakage_prevented"] is True
+    assert apply_data["dist_after"]["imbalance_ratio"] == 1.0
+    assert "city" in apply_data["details"]["categorical_features"]
+
+    # 4. Storage in session verified
+    assert "X_train_resampled" in session.ml_split_data
+    assert "y_train_resampled" in session.ml_split_data
+    X_train_res = session.ml_split_data["X_train_resampled"]
+    y_train_res = session.ml_split_data["y_train_resampled"]
+    assert len(X_train_res) == len(y_train_res)
+    assert (y_train_res == 0).sum() == (y_train_res == 1).sum()
+
+    # 5. Strict Zero Data Leakage verification: Test set is 100% identical
+    pd.testing.assert_frame_equal(session.ml_split_data["X_test"], X_test_before)
+    pd.testing.assert_series_equal(session.ml_split_data["y_test"], y_test_before)
+
+

@@ -15,14 +15,32 @@ import * as api from "../api";
 interface WhatIfExperimentLabProps {
   sessionId: string;
   columns: string[];
+  dtypes?: Record<string, string>;
 }
 
 export const WhatIfExperimentLab: React.FC<WhatIfExperimentLabProps> = ({
   sessionId,
   columns,
+  dtypes = {},
 }) => {
   const [activeTab, setActiveTab] = useState<"imputation" | "scalers">("imputation");
-  const [selectedColumn, setSelectedColumn] = useState<string>(columns[0] || "");
+
+  const numericColumns = React.useMemo(() => {
+    return columns.filter((col) => {
+      const dt = (dtypes[col] || "").toLowerCase();
+      return dt.includes("int") || dt.includes("float") || dt.includes("number");
+    });
+  }, [columns, dtypes]);
+
+  const availableColumns = numericColumns.length > 0 ? numericColumns : columns;
+  const [selectedColumn, setSelectedColumn] = useState<string>(availableColumns[0] || "");
+
+  useEffect(() => {
+    if (availableColumns.length > 0 && (!selectedColumn || !availableColumns.includes(selectedColumn))) {
+      setSelectedColumn(availableColumns[0]);
+    }
+  }, [availableColumns, selectedColumn]);
+
   const [imputationReport, setImputationReport] = useState<ImputationExperimentReport | null>(null);
   const [scalerReport, setScalerReport] = useState<ScalerExperimentReport | null>(null);
   const [loading, setLoading] = useState(false);
@@ -79,21 +97,19 @@ export const WhatIfExperimentLab: React.FC<WhatIfExperimentLabProps> = ({
         <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-1 text-xs">
           <button
             onClick={() => setActiveTab("imputation")}
-            className={`rounded-lg px-4 py-1.5 font-semibold transition ${
-              activeTab === "imputation"
+            className={`rounded-lg px-4 py-1.5 font-semibold transition ${activeTab === "imputation"
                 ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
                 : "text-slate-400 hover:text-white"
-            }`}
+              }`}
           >
             Imputation (Mean vs Med vs KNN)
           </button>
           <button
             onClick={() => setActiveTab("scalers")}
-            className={`rounded-lg px-4 py-1.5 font-semibold transition ${
-              activeTab === "scalers"
+            className={`rounded-lg px-4 py-1.5 font-semibold transition ${activeTab === "scalers"
                 ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
                 : "text-slate-400 hover:text-white"
-            }`}
+              }`}
           >
             Scalers & Normalisation
           </button>
@@ -108,7 +124,7 @@ export const WhatIfExperimentLab: React.FC<WhatIfExperimentLabProps> = ({
           onChange={(e) => setSelectedColumn(e.target.value)}
           className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
         >
-          {columns.map((col) => (
+          {availableColumns.map((col) => (
             <option key={col} value={col}>
               {col}
             </option>

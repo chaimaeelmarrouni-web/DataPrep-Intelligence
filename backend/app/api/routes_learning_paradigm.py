@@ -41,17 +41,16 @@ async def analyze_learning_paradigm(session_id: str):
         user_paradigm=session.learning_paradigm.get("paradigm")
     )
 
-    # If session doesn't have confirmed paradigm yet, initialize with recommended
+    # If session doesn't have confirmed paradigm yet, store recommendation without overwriting user choice
     if not session.learning_paradigm.get("user_confirmed"):
         session.learning_paradigm = {
             "paradigm": analysis["recommended_paradigm"],
             "subtask": analysis["recommended_subtask"],
-            "target_column": analysis["recommended_target"],
+            "target_column": session.target_column,  # Keep None if user hasn't confirmed
+            "recommended_target": analysis["recommended_target"],
             "confidence": analysis["confidence"],
             "user_confirmed": False,
         }
-        if analysis["recommended_target"] and not session.target_column:
-            session.target_column = analysis["recommended_target"]
 
     return {
         "analysis": analysis,

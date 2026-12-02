@@ -351,7 +351,7 @@ export const LearningParadigmLab: React.FC<LearningParadigmLabProps> = ({
                           ev.weight > 0 ? "text-slate-300 bg-slate-950/40" : "text-rose-300 bg-rose-950/30"
                         }`}
                       >
-                        <span className="truncate max-w-[210px]">{ev.detail}</span>
+                        <span className="leading-snug pr-1 text-[10px]">{ev.detail}</span>
                         <span className="font-mono font-semibold ml-1">
                           {ev.weight > 0 ? `+${ev.weight}` : ev.weight}
                         </span>

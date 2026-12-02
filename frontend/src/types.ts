@@ -164,12 +164,15 @@ export interface BalancingStatus {
   distribution: ClassDistribution | null;
   ready_for_smote: boolean;
   smote_blocking_reasons: string[];
+  categorical_columns?: string[];
+  ready_for_smotenc?: boolean;
+  smotenc_blocking_reasons?: string[];
   is_already_resampled: boolean;
   resampled_method: string | null;
 }
 
 export interface BalancingPreview {
-  method: "ROS" | "RUS" | "SMOTE";
+  method: "ROS" | "RUS" | "SMOTE" | "SMOTENC";
   sampling_strategy: number;
   initial_distribution: ClassDistribution;
   simulated_distribution: ClassDistribution;
@@ -181,7 +184,7 @@ export interface BalancingPreview {
 
 export interface BalancingResult {
   message: string;
-  method: "ROS" | "RUS" | "SMOTE";
+  method: "ROS" | "RUS" | "SMOTE" | "SMOTENC";
   used_transformed_train?: boolean;
   train_shape_before: [number, number];
   train_shape_after: [number, number];
@@ -197,6 +200,7 @@ export interface BalancingResult {
     k_neighbors_effective?: number;
     k_neighbors_requested?: number;
     random_state?: number;
+    categorical_features?: string[];
   };
 }
 
@@ -293,11 +297,23 @@ export interface LeakageFinding {
   action: string;
 }
 
+export interface LeakageCheckItem {
+  name: string;
+  status: "SAFE" | "WARNING" | "CRITICAL" | "NOT_VERIFIABLE" | "NOT_APPLICABLE";
+  evidence: string;
+  action: string;
+}
+
 export interface LeakageAudit {
   overall_status: string;
   badge_color: "emerald" | "amber" | "rose";
+  has_split?: boolean;
+  has_pipeline?: boolean;
+  has_resampling?: boolean;
   critical_count: number;
   warning_count: number;
+  not_verifiable_count?: number;
+  checks?: Record<string, LeakageCheckItem>;
   findings: LeakageFinding[];
   architecture_checks: {
     split_integrity: string;
@@ -510,3 +526,61 @@ export interface FeatureImportanceAnalysisResult {
     missing_pct?: number;
   }>;
 }
+
+// ==========================================
+// ENCODING STUDIO INTERFACES
+// ==========================================
+
+export type EncodingMethodType =
+  | "ONE_HOT"
+  | "ORDINAL"
+  | "BINARY"
+  | "FREQUENCY"
+  | "TARGET"
+  | "HASHING"
+  | "RARE_LABEL"
+  | "LEAVE_ONE_OUT"
+  | "LABEL";
+
+export interface EncodingMethodAssessment {
+  title: string;
+  status: "RECOMMENDED" | "ACCEPTABLE" | "NOT_RECOMMENDED" | "FORBIDDEN";
+  generated_columns_estimate: number;
+  reason: string;
+}
+
+export interface EncodingRecommendation {
+  column: string;
+  n_unique: number;
+  cardinality_ratio: number;
+  has_target: boolean;
+  is_target_column: boolean;
+  rare_categories_count_2pct: number;
+  rare_categories_count_5pct: number;
+  rare_ratio_2pct: number;
+  top_categories: Record<string, number>;
+  recommended_method: EncodingMethodType;
+  recommendation_rationale: string;
+  methods_assessment: Record<EncodingMethodType, EncodingMethodAssessment>;
+}
+
+export interface EncodingAnalysisResponse {
+  categorical_columns: string[];
+  target_column: string | null;
+  problem_type: string | null;
+  analysis: Record<string, EncodingRecommendation>;
+}
+
+export interface EncodingPreviewResponse {
+  method: string;
+  column: string;
+  meta: Record<string, any>;
+  n_columns_before: number;
+  n_columns_after: number;
+  delta_columns: number;
+  new_columns_generated: string[];
+  preview_before: Record<string, any>[];
+  preview_after: Record<string, any>[];
+  sample_rows_count: number;
+}
+

@@ -38,10 +38,11 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
   // State
   const [status, setStatus] = useState<BalancingStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState<boolean>(true);
-  const [method, setMethod] = useState<"ROS" | "RUS" | "SMOTE">("SMOTE");
+  const [method, setMethod] = useState<"ROS" | "RUS" | "SMOTE" | "SMOTENC">("SMOTE");
   const [samplingStrategy, setSamplingStrategy] = useState<number>(1.0);
   const [kNeighbors, setKNeighbors] = useState<number>(5);
   const [randomState, setRandomState] = useState<number>(42);
+  const [selectedCategoricalFeatures, setSelectedCategoricalFeatures] = useState<string[]>([]);
 
   const [preview, setPreview] = useState<BalancingPreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState<boolean>(false);
@@ -59,9 +60,16 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
     try {
       const data = await api.getBalancingStatus(sessionId);
       setStatus(data);
+      if (data.categorical_columns && data.categorical_columns.length > 0) {
+        setSelectedCategoricalFeatures((prev) => (prev.length === 0 ? data.categorical_columns || [] : prev));
+      }
       // Auto-fallback if SMOTE is blocked and user currently selected SMOTE
       if (!data.ready_for_smote && method === "SMOTE" && data.has_split) {
-        setMethod("ROS");
+        if (data.ready_for_smotenc) {
+          setMethod("SMOTENC");
+        } else {
+          setMethod("ROS");
+        }
       }
     } catch (err: any) {
       setGeneralError(err.message || "Impossible de charger le statut de rééquilibrage");
@@ -84,7 +92,8 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
         sessionId,
         method,
         samplingStrategy,
-        kNeighbors
+        kNeighbors,
+        method === "SMOTENC" ? selectedCategoricalFeatures : undefined
       );
       setPreview(prev);
     } catch (err: any) {
@@ -92,7 +101,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
     } finally {
       setLoadingPreview(false);
     }
-  }, [sessionId, status?.has_split, method, samplingStrategy, kNeighbors]);
+  }, [sessionId, status?.has_split, method, samplingStrategy, kNeighbors, selectedCategoricalFeatures]);
 
   useEffect(() => {
     if (status?.has_split) {
@@ -111,7 +120,8 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
         method,
         samplingStrategy,
         kNeighbors,
-        randomState
+        randomState,
+        method === "SMOTENC" ? selectedCategoricalFeatures : undefined
       );
       setApplyResult(res);
       if (showNotification) {
@@ -159,7 +169,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               Data Balancing Lab
             </h2>
             <span className="rounded-full bg-indigo-950/30 px-2.5 py-0.5 text-xs font-semibold text-indigo-300 border border-indigo-500/20">
-              ROS • RUS • SMOTE
+              ROS • RUS • SMOTE • SMOTENC
             </span>
           </div>
           <p className="text-xs text-slate-500">
@@ -380,7 +390,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             <span className="text-xs text-slate-500">Sélectionnez la technique adaptée à vos contraintes de données</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {/* ROS Card */}
             <div
               onClick={() => setMethod("ROS")}
@@ -476,7 +486,7 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-sm text-white">SMOTE (Synthétique k-NN)</span>
+                  <span className="font-bold text-sm text-white">SMOTE (Numérique)</span>
                   <Sparkles className="h-4 w-4 text-amber-500" />
                 </div>
                 <input
@@ -504,12 +514,67 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </p>
 
               <div className="border-t border-slate-800/60 pt-2 text-[11px] space-y-1">
-                <div className="text-emerald-400 font-medium">✓ Pas de doublons stricts, frontière de décision lissée</div>
+                <div className="text-emerald-400 font-medium">✓ Frontière de décision lissée</div>
                 {status.ready_for_smote ? (
-                  <div className="text-blue-400">Prêt à l'emploi (Features numériques validées)</div>
+                  <div className="text-blue-400">Prêt à l'emploi (Features 100% numériques)</div>
                 ) : (
                   <div className="text-rose-400 font-medium">
                     Bloqué : {status.smote_blocking_reasons[0] ?? "Préalables requis"}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* SMOTENC Card */}
+            <div
+              onClick={() => {
+                if (status.ready_for_smotenc) {
+                  setMethod("SMOTENC");
+                }
+              }}
+              className={`cursor-pointer rounded-2xl border p-5 transition-all space-y-3 relative ${
+                !status.ready_for_smotenc
+                  ? "opacity-60 bg-slate-800/50 border-dashed border-slate-700 cursor-not-allowed"
+                  : method === "SMOTENC"
+                  ? "border-indigo-600 bg-indigo-950/30 ring-2 ring-indigo-500/20 shadow-md"
+                  : "border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:shadow-sm"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-sm text-white">SMOTENC (Mixte)</span>
+                  <Layers className="h-4 w-4 text-indigo-400" />
+                </div>
+                <input
+                  type="radio"
+                  name="method"
+                  checked={method === "SMOTENC"}
+                  disabled={!status.ready_for_smotenc}
+                  onChange={() => setMethod("SMOTENC")}
+                  className="h-4 w-4 text-indigo-600"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300">
+                  Numérique + Catégoriel
+                </span>
+                <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
+                  k-NN & Médiane / Mode
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Extension de SMOTE conçue pour datasets mixtes : interpole les variables continues et assigne le mode le plus fréquent aux variables catégorielles.
+              </p>
+
+              <div className="border-t border-slate-800/60 pt-2 text-[11px] space-y-1">
+                <div className="text-emerald-400 font-medium">✓ Support natif des colonnes catégorielles</div>
+                {status.ready_for_smotenc ? (
+                  <div className="text-indigo-400">Prêt à l'emploi (Features mixtes validées)</div>
+                ) : (
+                  <div className="text-rose-400 font-medium">
+                    Bloqué : {status.smotenc_blocking_reasons?.[0] ?? "Préalables requis"}
                   </div>
                 )}
               </div>
@@ -566,8 +631,87 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
               </p>
             </div>
 
-            {/* k-Neighbors slider (SMOTE only) */}
-            {method === "SMOTE" && (
+            {/* Categorical Features Selector for SMOTENC */}
+            {method === "SMOTENC" && (
+              <div className="space-y-3 border-t border-slate-800/60 pt-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-indigo-400" />
+                    <span>Variables Catégorielles pour SMOTENC :</span>
+                  </label>
+                  <span className="text-[11px] font-mono text-indigo-300 bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-500/20">
+                    {selectedCategoricalFeatures.length} / {status.categorical_columns?.length || 0} sélectionnée(s)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoricalFeatures(status.categorical_columns || [])}
+                    className="text-[10px] font-semibold text-indigo-400 hover:text-indigo-300 underline"
+                  >
+                    Tout sélectionner
+                  </button>
+                  <span className="text-slate-600">•</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoricalFeatures([])}
+                    className="text-[10px] font-semibold text-slate-400 hover:text-slate-300 underline"
+                  >
+                    Tout désélectionner
+                  </button>
+                </div>
+
+                {status.categorical_columns && status.categorical_columns.length > 0 ? (
+                  <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/40 p-2.5 space-y-1.5">
+                    {status.categorical_columns.map((col) => {
+                      const isSelected = selectedCategoricalFeatures.includes(col);
+                      return (
+                        <label
+                          key={col}
+                          className={`flex items-center justify-between p-1.5 rounded-lg text-xs cursor-pointer transition ${
+                            isSelected
+                              ? "bg-indigo-950/40 text-indigo-200 border border-indigo-500/20"
+                              : "text-slate-400 hover:bg-slate-800/40"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedCategoricalFeatures((prev) => [...prev, col]);
+                                } else {
+                                  setSelectedCategoricalFeatures((prev) => prev.filter((c) => c !== col));
+                                }
+                              }}
+                              className="rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                            />
+                            <span className="font-mono text-[11px] truncate">{col}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-500 uppercase">Catégoriel</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-xs text-rose-400 bg-rose-950/20 p-2.5 rounded-xl border border-rose-500/20">
+                    Aucune variable catégorielle candidate détectée dans le dataset d'entraînement.
+                  </div>
+                )}
+
+                {selectedCategoricalFeatures.length === 0 && (
+                  <div className="text-[11px] text-rose-400 flex items-center gap-1.5">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>Sélectionnez au moins une colonne catégorielle pour exécuter SMOTENC.</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* k-Neighbors slider (SMOTE and SMOTENC) */}
+            {(method === "SMOTE" || method === "SMOTENC") && (
               <div className="space-y-2 border-t border-slate-800/60 pt-3">
                 <div className="flex items-center justify-between text-xs">
                   <label className="font-semibold text-slate-300 flex items-center gap-1">
@@ -615,9 +759,15 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             <div className="border-t border-slate-800/60 pt-4 space-y-2">
               <button
                 onClick={handleApply}
-                disabled={loadingApply || !preview?.can_apply}
+                disabled={
+                  loadingApply ||
+                  !preview?.can_apply ||
+                  (method === "SMOTENC" && selectedCategoricalFeatures.length === 0)
+                }
                 className={`w-full flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-xs font-bold text-white shadow-md transition ${
-                  loadingApply || !preview?.can_apply
+                  loadingApply ||
+                  !preview?.can_apply ||
+                  (method === "SMOTENC" && selectedCategoricalFeatures.length === 0)
                     ? "bg-slate-300 cursor-not-allowed shadow-none"
                     : "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/25 active:scale-[0.99]"
                 }`}
@@ -819,7 +969,11 @@ export const BalancingLab: React.FC<BalancingLabProps> = ({
             <div className="rounded-xl bg-slate-900/60 p-3 border border-emerald-500/30">
               <span className="text-slate-500 block text-[10px] uppercase font-semibold">Features Utilisées</span>
               <span className="font-semibold text-white truncate block">
-                {applyResult.used_transformed_train ? "Pipeline (Scaled & Encoded)" : "Features Numériques Brutes"}
+                {applyResult.method === "SMOTENC"
+                  ? `SMOTENC (Mixtes : ${applyResult.details.categorical_features?.length || 0} cat.)`
+                  : applyResult.used_transformed_train
+                  ? "Pipeline (Scaled & Encoded)"
+                  : "Features Numériques Brutes"}
               </span>
             </div>
           </div>

@@ -235,5 +235,85 @@ def test_sample_banking_fraud_benchmark_dataset():
     assert df["score_risque_client"].isna().sum() > 0  # has missingness to exercise imputation
     assert df["montant"].max() > 10000.0  # has outliers to exercise outlier detection
 
+def test_ml_state_invalidation_on_data_mutation(sample_dataset):
+    """Verifies that any mutation (commit, undo, redo, reset, restore) invalidates stale ML split data."""
+    from app.core.session_manager import session_manager
+    session = session_manager.create_session("mutation_test.csv", sample_dataset)
+    session.target_column = "is_fraud"
+
+    # Simulate ML split
+    session.ml_split_data = {
+        "X_train": sample_dataset.drop(columns=["is_fraud"]).iloc[:80],
+        "X_test": sample_dataset.drop(columns=["is_fraud"]).iloc[80:],
+        "y_train": sample_dataset["is_fraud"].iloc[:80],
+        "y_test": sample_dataset["is_fraud"].iloc[80:],
+    }
+    session.ml_meta = {
+        "has_split": True,
+        "split_config": {"test_size": 0.2},
+        "balancing": {"method": "SMOTE"},
+    }
+    assert session.ml_split_data is not None
+    assert session.ml_meta.get("has_split") is True
+
+    # 1. Mutate dataset via commit_transformation
+    mutated_df = session.df_current.copy()
+    mutated_df["income"] = mutated_df["income"] * 1.1
+    session.commit_transformation(
+        new_df=mutated_df,
+        operation="SCALE",
+        columns=["income"],
+        parameters={"factor": 1.1},
+        description="Scaling income",
+    )
+    # ML split should be invalidated
+    assert session.ml_split_data is None
+    assert session.ml_meta.get("has_split") is False
+    assert session.ml_meta.get("split_invalidated") is True
+    assert "balancing" not in session.ml_meta
+
+    # Set split again to test undo
+    session.ml_split_data = {"X_train": mutated_df.iloc[:80], "X_test": mutated_df.iloc[80:]}
+    session.ml_meta["has_split"] = True
+    session.undo()
+    assert session.ml_split_data is None
+    assert session.ml_meta.get("has_split") is False
+
+    # Set split again to test redo
+    session.ml_split_data = {"X_train": sample_dataset.iloc[:80], "X_test": sample_dataset.iloc[80:]}
+    session.redo()
+    assert session.ml_split_data is None
+
+    # Set split again to test reset_to_raw
+    session.ml_split_data = {"X_train": sample_dataset.iloc[:80], "X_test": sample_dataset.iloc[80:]}
+    session.reset_to_raw()
+    assert session.ml_split_data is None
+
+def test_target_column_dropped_resets_gracefully(sample_dataset):
+    """Verifies that dropping the target column clears target_column and resets paradigm state safely."""
+    from app.core.session_manager import session_manager
+    session = session_manager.create_session("target_drop_test.csv", sample_dataset)
+    session.target_column = "is_fraud"
+    session.learning_paradigm = {
+        "paradigm": "SUPERVISED_CLASSIFICATION",
+        "target_column": "is_fraud",
+        "user_confirmed": True,
+    }
+
+    # Drop target column
+    df_no_target = session.df_current.drop(columns=["is_fraud"])
+    session.commit_transformation(
+        new_df=df_no_target,
+        operation="DROP_COLUMNS",
+        columns=["is_fraud"],
+        parameters={},
+        description="Dropped target column is_fraud",
+    )
+
+    assert session.target_column is None
+    assert session.learning_paradigm["target_column"] is None
+    assert session.learning_paradigm["user_confirmed"] is False
+
+
 
 

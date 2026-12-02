@@ -132,7 +132,7 @@ class BalancingEngine:
         min_count = initial["minority_count"]
         samples_delta = {}
 
-        if method_upper in ("ROS", "SMOTE"):
+        if method_upper in ("ROS", "SMOTE", "SMOTENC"):
             target_count = max(min_count, int(maj_count * sampling_strategy))
             for c, cnt in sim_counts.items():
                 if cnt < maj_count:
@@ -154,7 +154,7 @@ class BalancingEngine:
                 else:
                     samples_delta[c] = 0
         else:
-            raise ValueError(f"Méthode inconnue '{method}'. Choisir parmi 'ROS', 'RUS', 'SMOTE'.")
+            raise ValueError(f"Méthode inconnue '{method}'. Choisir parmi 'ROS', 'RUS', 'SMOTE', 'SMOTENC'.")
 
         new_total = sum(sim_counts.values())
         new_percentages = {c: round((cnt / new_total) * 100, 2) for c, cnt in sim_counts.items()}
@@ -173,10 +173,10 @@ class BalancingEngine:
 
         can_apply = True
         reason = None
-        if method_upper == "SMOTE":
+        if method_upper in ("SMOTE", "SMOTENC"):
             if min_count < 2:
                 can_apply = False
-                reason = "La classe minoritaire contient moins de 2 observations (SMOTE impossible)."
+                reason = f"La classe minoritaire contient moins de 2 observations ({method_upper} impossible)."
 
         return {
             "method": method_upper,
@@ -437,6 +437,134 @@ class BalancingEngine:
             "scaling_advisory": scaling_advisory,
         }
         return X_resampled, y_resampled, meta
+
+    @classmethod
+    def smote_nc(
+        cls,
+        X: pd.DataFrame,
+        y: Union[pd.Series, np.ndarray, list],
+        categorical_features: List[str],
+        sampling_strategy: float = 1.0,
+        k_neighbors: int = 5,
+        random_state: int = 42,
+    ) -> Tuple[pd.DataFrame, pd.Series, Dict[str, Any]]:
+        """
+        Synthetic Minority Over-sampling Technique for Nominal and Continuous features (SMOTENC).
+        
+        Leverages `imblearn.over_sampling.SMOTENC` to handle mixed datasets combining
+        numerical features and categorical (nominal/string/boolean) features without requiring
+        prior One-Hot encoding.
+
+        Preconditions and validations:
+        - Absence of missing values (NaN) in all features of X.
+        - Non-empty categorical features list that is a strict subset of X.columns.
+        - Presence of at least one continuous (numerical) feature for Euclidean distance computation.
+        - Minority class with at least 2 observations (N_min >= 2).
+        - Dynamic k-neighbors clamping: k_eff = min(k_neighbors, max(1, N_min - 1)).
+        """
+        X_df, y_ser = cls._validate_and_normalize_inputs(X, y)
+
+        # 1. Missing values check (NaN / None) across all features
+        na_counts = X_df.isna().sum()
+        cols_with_na = na_counts[na_counts > 0].index.tolist()
+        if cols_with_na:
+            raise ValueError(
+                f"SMOTENC nécessite l'absence totale de valeurs manquantes (NaN). "
+                f"Colonnes contenant des NaN: {cols_with_na}. Veuillez imputer vos données avant SMOTENC."
+            )
+
+        # 2. Categorical features validation
+        if not categorical_features or len(categorical_features) == 0:
+            raise ValueError(
+                "SMOTENC nécessite la présence et la sélection d'au moins une variable catégorielle. "
+                "Pour un dataset purement numérique, veuillez utiliser SMOTE standard."
+            )
+
+        invalid_cats = [c for c in categorical_features if c not in X_df.columns]
+        if invalid_cats:
+            raise ValueError(
+                f"Les colonnes catégorielles suivantes n'existent pas dans les features d'entraînement: {invalid_cats}."
+            )
+
+        # 3. Continuous features validation (must have at least one numeric continuous feature)
+        continuous_cols = [c for c in X_df.columns if c not in categorical_features]
+        if not continuous_cols:
+            raise ValueError(
+                "SMOTENC nécessite au moins une variable numérique continue pour calculer les distances. "
+                "Toutes les variables sélectionnées sont catégorielles."
+            )
+
+        non_num_cont = [c for c in continuous_cols if not pd.api.types.is_numeric_dtype(X_df[c])]
+        if non_num_cont:
+            raise ValueError(
+                f"Les variables continues de SMOTENC doivent être numériques. "
+                f"Colonnes non-numériques détectées comme continues: {non_num_cont}. "
+                f"Veuillez les déclarer comme catégorielles ou les encoder au préalable."
+            )
+
+        # Infinite values check on continuous columns
+        inf_cols = []
+        for col in continuous_cols:
+            col_vals = X_df[col].to_numpy()
+            if np.isneginf(col_vals).any() or np.isposinf(col_vals).any():
+                inf_cols.append(col)
+        if inf_cols:
+            raise ValueError(
+                f"SMOTENC ne supporte pas les valeurs infinies (+inf, -inf). "
+                f"Colonnes contenant des valeurs infinies: {inf_cols}."
+            )
+
+        # 4. Minority class sample count validation
+        dist_before = cls.get_class_distribution(y_ser)
+        counts = y_ser.value_counts()
+        min_count = int(counts.min())
+        if min_count < 2:
+            raise ValueError(
+                f"La classe minoritaire ne contient qu'une seule observation (N={min_count}). "
+                f"SMOTENC nécessite au moins 2 observations pour calculer des voisins k-NN."
+            )
+
+        # 5. Dynamic k-neighbors clamping
+        k_eff = min(k_neighbors, min_count - 1)
+        k_eff = max(1, k_eff)
+
+        # 6. SMOTENC Execution via imblearn
+        from imblearn.over_sampling import SMOTENC
+        cat_mask = [col in categorical_features for col in X_df.columns]
+        smote_nc_model = SMOTENC(
+            categorical_features=cat_mask,
+            sampling_strategy=sampling_strategy,
+            k_neighbors=k_eff,
+            random_state=random_state,
+        )
+
+        X_res, y_res = smote_nc_model.fit_resample(X_df, y_ser)
+
+        # Ensure index reset and pandas DataFrame / Series structure
+        if not isinstance(X_res, pd.DataFrame):
+            X_res = pd.DataFrame(X_res, columns=X_df.columns)
+        X_res = X_res.reset_index(drop=True)
+        y_res = pd.Series(y_res, name=y_ser.name).reset_index(drop=True)
+
+        dist_after = cls.get_class_distribution(y_res)
+        synthetic_counts = {}
+        for c, cnt in y_res.value_counts().items():
+            initial_cnt = counts.get(c, 0)
+            synthetic_counts[str(c)] = int(cnt - initial_cnt)
+
+        meta = {
+            "method": "SMOTENC",
+            "sampling_strategy": sampling_strategy,
+            "k_neighbors_requested": k_neighbors,
+            "k_neighbors_effective": k_eff,
+            "random_state": random_state,
+            "categorical_features": list(categorical_features),
+            "continuous_features": continuous_cols,
+            "dist_before": dist_before,
+            "dist_after": dist_after,
+            "synthetic_samples": synthetic_counts,
+        }
+        return X_res, y_res, meta
 
     @classmethod
     def _normalize_target_series(cls, y: Union[pd.Series, np.ndarray, list]) -> pd.Series:

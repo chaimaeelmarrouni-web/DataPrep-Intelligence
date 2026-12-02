@@ -83,3 +83,4 @@ if __name__ == "__main__":
     df.to_csv(out_path, index=False)
     print(f"Dataset generated: {out_path} ({df.shape[0]} rows, {df.shape[1]} columns)")
     print(f"Class distribution: {df['is_fraud'].value_counts().to_dict()}")
+

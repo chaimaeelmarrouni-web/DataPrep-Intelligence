@@ -371,9 +371,10 @@ export async function getBalancingStatus(sessionId: string): Promise<BalancingSt
 
 export async function previewBalancing(
   sessionId: string,
-  method: "ROS" | "RUS" | "SMOTE",
+  method: "ROS" | "RUS" | "SMOTE" | "SMOTENC",
   samplingStrategy = 1.0,
-  kNeighbors = 5
+  kNeighbors = 5,
+  categoricalFeatures?: string[]
 ): Promise<BalancingPreview> {
   const res = await fetch(`${BASE_URL}/balancing/${sessionId}/preview`, {
     method: "POST",
@@ -382,6 +383,7 @@ export async function previewBalancing(
       method,
       sampling_strategy: samplingStrategy,
       k_neighbors: kNeighbors,
+      categorical_features: categoricalFeatures,
     }),
   });
   if (!res.ok) {
@@ -393,10 +395,11 @@ export async function previewBalancing(
 
 export async function applyBalancing(
   sessionId: string,
-  method: "ROS" | "RUS" | "SMOTE",
+  method: "ROS" | "RUS" | "SMOTE" | "SMOTENC",
   samplingStrategy = 1.0,
   kNeighbors = 5,
-  randomState = 42
+  randomState = 42,
+  categoricalFeatures?: string[]
 ): Promise<BalancingResult> {
   const res = await fetch(`${BASE_URL}/balancing/${sessionId}/apply`, {
     method: "POST",
@@ -406,6 +409,7 @@ export async function applyBalancing(
       sampling_strategy: samplingStrategy,
       k_neighbors: kNeighbors,
       random_state: randomState,
+      categorical_features: categoricalFeatures,
     }),
   });
   if (!res.ok) {
@@ -735,3 +739,57 @@ export async function polynomialFeatures(sessionId: string, columns: string[], d
   }
   return res.json();
 }
+
+// ==========================================
+// ENCODING STUDIO API CLIENT
+// ==========================================
+
+export async function getEncodingAnalysis(sessionId: string, column?: string) {
+  const url = column
+    ? `${BASE_URL}/encoding/${sessionId}/analyze?column=${encodeURIComponent(column)}`
+    : `${BASE_URL}/encoding/${sessionId}/analyze`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'analyse d'encodage." }));
+    throw new Error(err.detail || "Échec de l'analyse d'encodage.");
+  }
+  return res.json();
+}
+
+export async function previewEncoding(
+  sessionId: string,
+  column: string,
+  method: string,
+  params: Record<string, any>
+) {
+  const res = await fetch(`${BASE_URL}/encoding/${sessionId}/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, method, params }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de la prévisualisation de l'encodage." }));
+    throw new Error(err.detail || "Échec de la prévisualisation de l'encodage.");
+  }
+  return res.json();
+}
+
+export async function applyEncoding(
+  sessionId: string,
+  column: string,
+  method: string,
+  params: Record<string, any>,
+  columns?: string[]
+) {
+  const res = await fetch(`${BASE_URL}/encoding/${sessionId}/apply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column, method, params, columns }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Échec de l'application de l'encodage." }));
+    throw new Error(err.detail || "Échec de l'application de l'encodage.");
+  }
+  return res.json();
+}
+

@@ -56,21 +56,38 @@ async def get_balancing_status(session_id: str):
 
     distribution = BalancingEngine.get_class_distribution(y_series)
 
+    raw_X = session.ml_split_data["X_train"] if has_split else (
+        session.df_current.drop(columns=[target_col], errors="ignore") if target_col else None
+    )
+    raw_cat_cols = []
+    if raw_X is not None:
+        raw_cat_cols = [c for c in raw_X.columns if not pd.api.types.is_numeric_dtype(raw_X[c])]
+
     # Assess SMOTE prerequisites
     smote_blocking_reasons: List[str] = []
     ready_for_smote = True
 
+    # Assess SMOTENC prerequisites
+    smotenc_blocking_reasons: List[str] = []
+    ready_for_smotenc = True
+
     if problem_type and "REGRESSION" in str(problem_type).upper():
         ready_for_smote = False
+        ready_for_smotenc = False
         smote_blocking_reasons.append("La cible est continue (Régression). Le rééquilibrage de classes n'est pas applicable.")
+        smotenc_blocking_reasons.append("La cible est continue (Régression). Le rééquilibrage de classes n'est pas applicable.")
 
     if distribution.get("has_missing", False):
         ready_for_smote = False
+        ready_for_smotenc = False
         smote_blocking_reasons.append(f"La variable cible contient {distribution['nan_count']} valeur(s) manquante(s).")
+        smotenc_blocking_reasons.append(f"La variable cible contient {distribution['nan_count']} valeur(s) manquante(s).")
 
     if distribution["minority_count"] < 2:
         ready_for_smote = False
+        ready_for_smotenc = False
         smote_blocking_reasons.append(f"La classe minoritaire a moins de 2 observations (N={distribution['minority_count']}).")
+        smotenc_blocking_reasons.append(f"La classe minoritaire a moins de 2 observations (N={distribution['minority_count']}).")
 
     if X_df is not None:
         # Check NaNs
@@ -79,11 +96,11 @@ async def get_balancing_status(session_id: str):
             ready_for_smote = False
             smote_blocking_reasons.append(f"Valeurs manquantes détectées dans X ({len(na_cols)} colonnes). Imputation requise.")
 
-        # Check non-numeric
+        # Check non-numeric for standard SMOTE
         cat_cols = [c for c in X_df.columns if not pd.api.types.is_numeric_dtype(X_df[c])]
         if cat_cols:
             ready_for_smote = False
-            smote_blocking_reasons.append(f"Colonnes catégorielles détectées ({len(cat_cols)} colonnes). Encodage numérique requis pour SMOTE.")
+            smote_blocking_reasons.append(f"Colonnes catégorielles détectées ({len(cat_cols)} colonnes). Encodage numérique requis pour SMOTE (ou utilisez SMOTENC).")
 
         # Check infinite values
         inf_cols = []
@@ -95,6 +112,21 @@ async def get_balancing_status(session_id: str):
         if inf_cols:
             ready_for_smote = False
             smote_blocking_reasons.append(f"Valeurs infinies (+inf/-inf) détectées ({len(inf_cols)} colonnes). Nettoyage requis.")
+
+    if raw_X is not None:
+        na_cols_raw = [c for c in raw_X.columns if raw_X[c].isna().any()]
+        if na_cols_raw:
+            ready_for_smotenc = False
+            smotenc_blocking_reasons.append(f"Valeurs manquantes détectées dans X ({len(na_cols_raw)} colonnes). Imputation requise avant SMOTENC.")
+
+        if len(raw_cat_cols) == 0:
+            ready_for_smotenc = False
+            smotenc_blocking_reasons.append("Aucune variable catégorielle détectée dans X. Utilisez SMOTE standard pour des données 100% numériques.")
+
+        raw_num_cols = [c for c in raw_X.columns if pd.api.types.is_numeric_dtype(raw_X[c])]
+        if len(raw_num_cols) == 0:
+            ready_for_smotenc = False
+            smotenc_blocking_reasons.append("Aucune variable continue détectée. SMOTENC nécessite au moins une variable continue pour calculer les distances.")
 
     is_already_resampled = bool(
         has_split and (
@@ -110,8 +142,11 @@ async def get_balancing_status(session_id: str):
         "target_column": target_col,
         "problem_type": problem_type,
         "distribution": distribution,
+        "categorical_columns": raw_cat_cols,
         "ready_for_smote": ready_for_smote,
         "smote_blocking_reasons": smote_blocking_reasons,
+        "ready_for_smotenc": ready_for_smotenc,
+        "smotenc_blocking_reasons": smotenc_blocking_reasons,
         "is_already_resampled": is_already_resampled,
         "resampled_method": resampled_method,
     }
@@ -228,6 +263,21 @@ async def apply_balancing(session_id: str, payload: DataBalancingRequest):
                 k_neighbors=payload.k_neighbors,
                 random_state=payload.random_state,
             )
+        elif payload.method == "SMOTENC":
+            # SMOTENC operates natively on mixed features from raw X_train
+            cat_features = payload.categorical_features
+            if not cat_features:
+                cat_features = [c for c in X_train.columns if not pd.api.types.is_numeric_dtype(X_train[c])]
+
+            X_res_primary, y_res, meta = BalancingEngine.smote_nc(
+                X=X_train,
+                y=y_train,
+                categorical_features=cat_features,
+                sampling_strategy=payload.sampling_strategy,
+                k_neighbors=payload.k_neighbors,
+                random_state=payload.random_state,
+            )
+            used_transformed = False
         else:
             raise HTTPException(status_code=400, detail=f"Méthode '{payload.method}' non reconnue.")
     except Exception as e:
@@ -267,8 +317,9 @@ async def apply_balancing(session_id: str, payload: DataBalancingRequest):
     session.ml_meta["balancing"] = {
         "method": payload.method,
         "sampling_strategy": payload.sampling_strategy,
-        "k_neighbors": payload.k_neighbors if payload.method == "SMOTE" else None,
+        "k_neighbors": payload.k_neighbors if payload.method in ("SMOTE", "SMOTENC") else None,
         "random_state": payload.random_state,
+        "categorical_features": meta.get("categorical_features"),
         "dist_before": meta["dist_before"],
         "dist_after": meta["dist_after"],
         "synthetic_samples": meta.get("synthetic_samples", 0),
@@ -278,20 +329,25 @@ async def apply_balancing(session_id: str, payload: DataBalancingRequest):
     }
 
     # 6. Record in session audit log
-    features_type_str = "normalisées/pipeline (X_train_transformed)" if used_transformed else "brutes (X_train)"
+    features_type_str = (
+        "mixtes catégorielles/continues (X_train)"
+        if payload.method == "SMOTENC"
+        else ("normalisées/pipeline (X_train_transformed)" if used_transformed else "brutes (X_train)")
+    )
     session.log_event(
         operation="DATA_BALANCING",
         columns=[session.target_column or "target"],
         parameters={
             "method": payload.method,
             "sampling_strategy": payload.sampling_strategy,
-            "k_neighbors": payload.k_neighbors if payload.method == "SMOTE" else None,
+            "k_neighbors": payload.k_neighbors if payload.method in ("SMOTE", "SMOTENC") else None,
             "random_state": payload.random_state,
+            "categorical_features": meta.get("categorical_features"),
             "features_used": features_type_str,
         },
         description=(
             f"Rééquilibrage {payload.method} appliqué sur les features {features_type_str} "
-            f"(Zero Data Leakage garanti). N initial = {len(X_train_primary)} -> N rééquilibré = {len(X_res_primary)}. "
+            f"(Zero Data Leakage garanti). N initial = {len(X_train if payload.method == 'SMOTENC' else X_train_primary)} -> N rééquilibré = {len(X_res_primary)}. "
             f"Ratio de déséquilibre: {meta['dist_before']['imbalance_ratio']} -> {meta['dist_after']['imbalance_ratio']}."
         ),
         status="EXÉCUTÉ",

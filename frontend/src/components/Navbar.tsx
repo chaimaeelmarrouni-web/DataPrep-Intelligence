@@ -86,7 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
             {rawShape && shape && (rawShape[0] !== shape[0] || rawShape[1] !== shape[1]) && (
               <span className="text-[9px] text-amber-400 font-mono">
-                (init: {rawShape[0]}×{rawShape[1]})
+                (brut: {rawShape[0]}×{rawShape[1]})
               </span>
             )}
           </div>
@@ -102,11 +102,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
-          {/* Health Score Indicator */}
+          {/* Health / Raw Data Quality Score Indicator */}
           {healthScore !== null && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1.5 shadow-sm">
+            <div
+              className="group relative flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1.5 shadow-sm cursor-help transition hover:border-slate-700"
+              title="Score de Qualité des Données Brutes (Profilage) : Évalue l'hygiène intrinsèque de la table (complétude, absence de doublons, colonnes non constantes). Formule : 100 - (Pén_NaN + Pén_Doublons + Pén_Constantes + Pén_Outliers)."
+            >
               <Activity
-                className={`h-4 w-4 ${
+                className={`h-4 w-4 shrink-0 ${
                   healthScore >= 75
                     ? "text-emerald-400"
                     : healthScore >= 50
@@ -114,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : "text-rose-400"
                 }`}
               />
-              <span className="text-xs font-medium text-slate-400 hidden sm:inline">Santé :</span>
+              <span className="text-xs font-medium text-slate-400 hidden sm:inline">Qualité des données :</span>
               <span
                 className={`text-xs font-mono font-bold ${
                   healthScore >= 75

@@ -111,12 +111,26 @@ class MLSplitRequest(BaseModel):
     stratify: bool = True
 
 class DataBalancingRequest(BaseModel):
-    method: Literal["ROS", "RUS", "SMOTE"]
+    method: Literal["ROS", "RUS", "SMOTE", "SMOTENC"]
     sampling_strategy: float = Field(default=1.0, ge=0.1, le=1.0)
     k_neighbors: int = Field(default=5, ge=1, le=50)
     random_state: int = 42
+    categorical_features: Optional[List[str]] = None
 
 class BalancingPreviewRequest(BaseModel):
-    method: Literal["ROS", "RUS", "SMOTE"]
+    method: Literal["ROS", "RUS", "SMOTE", "SMOTENC"]
     sampling_strategy: float = Field(default=1.0, ge=0.1, le=1.0)
     k_neighbors: int = Field(default=5, ge=1, le=50)
+    categorical_features: Optional[List[str]] = None
+
+class EncodingPreviewRequest(BaseModel):
+    column: str
+    method: str
+    params: Dict[str, Any] = Field(default_factory=dict)
+
+class EncodingApplyRequest(BaseModel):
+    column: str
+    method: str
+    params: Dict[str, Any] = Field(default_factory=dict)
+    columns: Optional[List[str]] = None
+

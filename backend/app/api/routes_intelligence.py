@@ -37,6 +37,7 @@ async def get_data_readiness_score(session_id: str):
     current_report = DataReadinessEngine.calculate_readiness_score(
         df=session.df_current,
         target_column=session.target_column,
+        recommended_target=session.learning_paradigm.get("recommended_target"),
         learning_paradigm=session.learning_paradigm.get("paradigm")
     )
 
@@ -44,6 +45,7 @@ async def get_data_readiness_score(session_id: str):
     raw_report = DataReadinessEngine.calculate_readiness_score(
         df=session.df_raw,
         target_column=session.target_column,
+        recommended_target=session.learning_paradigm.get("recommended_target"),
         learning_paradigm=session.learning_paradigm.get("paradigm")
     )
 
@@ -88,6 +90,7 @@ async def get_leakage_audit(session_id: str):
     audit = LeakageGuardianEngine.audit_leakage_risks(
         df=session.df_current,
         target_column=session.target_column,
+        recommended_target=session.learning_paradigm.get("recommended_target"),
         ml_split_data=session.ml_split_data,
         ml_meta=session.ml_meta,
         audit_log=session.audit_log

@@ -52,6 +52,8 @@ async def get_dataset_preview(session_id: str, n_rows: int = 15):
         "columns": list(df.columns),
         "dtypes": {col: str(df[col].dtype) for col in df.columns},
         "preview": preview_rows,
+        "has_split": bool(session.ml_split_data and "X_train" in session.ml_split_data),
+        "target_column": session.target_column,
     }
 
 @router.post("/{session_id}/reset")
