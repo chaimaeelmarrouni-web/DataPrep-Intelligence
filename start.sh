@@ -1,19 +1,38 @@
 #!/usr/bin/env bash
-# Script de lancement unifié de DataPrep Studio
 
-set -e
+set -euo pipefail
 
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-PYTHON_BIN="/Library/Frameworks/Python.framework/Versions/3.14/bin/python3"
-NODE_BIN_DIR="/Users/mac/.gemini/antigravity/scratch/node-v20.18.0-darwin-x64/bin"
-export PATH="$NODE_BIN_DIR:$PATH"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_DIR="$ROOT_DIR/backend"
 
-echo "=========================================================="
-echo "      Lancement de DataPrep Studio v2.0 (FastAPI + React) "
-echo "=========================================================="
+if [ -x "$ROOT_DIR/.venv/bin/python" ]; then
+    PYTHON_BIN="$ROOT_DIR/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python3)"
+else
+    echo "ERROR: Python 3 is required."
+    exit 1
+fi
 
-echo "Mode Production unifiée : FastAPI sert l'API REST et le Frontend React compilé"
-echo "Ouvrez votre navigateur sur : http://localhost:8000"
+if [ ! -d "$ROOT_DIR/frontend/dist" ]; then
+    echo "ERROR: Frontend production build not found."
+    echo "Please run:"
+    echo "  cd frontend"
+    echo "  npm ci"
+    echo "  npm run build"
+    exit 1
+fi
 
-cd "$DIR/backend"
-PYTHONPATH=. $PYTHON_BIN -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+echo "=========================================="
+echo "       DataPrep Intelligence"
+echo "=========================================="
+echo "Starting unified application..."
+echo "URL: http://localhost:${PORT:-8000}"
+
+cd "$BACKEND_DIR"
+
+export PYTHONPATH="$BACKEND_DIR${PYTHONPATH:+:$PYTHONPATH}"
+
+exec "$PYTHON_BIN" -m uvicorn app.main:app \
+    --host "${HOST:-127.0.0.1}" \
+    --port "${PORT:-8000}"
